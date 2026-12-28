@@ -30,6 +30,9 @@ interface HabitDao {
     @Query("UPDATE habits SET isArchived = :archived WHERE id = :id")
     suspend fun setArchived(id: String, archived: Boolean)
 
+    @Query("DELETE FROM habits WHERE id = :id")
+    suspend fun deleteById(id: String): Int
+
     @Query("DELETE FROM habits")
     suspend fun deleteAll()
 }
@@ -50,6 +53,9 @@ interface ScheduleRuleDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(entities: List<ScheduleRuleEntity>)
+
+    @Query("DELETE FROM schedule_rules WHERE habitId = :habitId")
+    suspend fun deleteByHabitId(habitId: String): Int
 
     @Query("DELETE FROM schedule_rules")
     suspend fun deleteAll()
@@ -75,6 +81,9 @@ interface CompletionEventDao {
     @Query("DELETE FROM completion_events WHERE habitId = :habitId AND logicalDate = :logicalDate")
     suspend fun deleteForHabitOnDate(habitId: String, logicalDate: String): Int
 
+    @Query("DELETE FROM completion_events WHERE habitId = :habitId")
+    suspend fun deleteByHabitId(habitId: String): Int
+
     @Query("DELETE FROM completion_events")
     suspend fun deleteAll()
 }
@@ -99,6 +108,9 @@ interface PausePeriodDao {
     @Query("UPDATE pause_periods SET endDate = :endDate WHERE id = :id")
     suspend fun closePause(id: String, endDate: String)
 
+    @Query("DELETE FROM pause_periods WHERE habitId = :habitId")
+    suspend fun deleteByHabitId(habitId: String): Int
+
     @Query("DELETE FROM pause_periods")
     suspend fun deleteAll()
 }
@@ -116,6 +128,9 @@ interface SrhiResponseDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(entities: List<SrhiResponseEntity>)
+
+    @Query("DELETE FROM srhi_responses WHERE habitId = :habitId")
+    suspend fun deleteByHabitId(habitId: String): Int
 
     @Query("DELETE FROM srhi_responses")
     suspend fun deleteAll()

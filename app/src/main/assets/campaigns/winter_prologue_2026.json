@@ -5,14 +5,14 @@
   "isPrologue": true,
   "startDate": "2026-12-21",
   "endDate": "2026-12-31",
-  "worldIntro": "Frostgate stands at the north edge of the Iron Valley. Traders, runners, and watchers rely on its narrow stone pass all year.",
-  "whyWeJourney": "Early storms shut the gate before New Year. You hold the wall for eleven days so the crossing to Ashpeak opens on January 1.",
+  "worldIntro": "Seven stone roads meet at the Iron Valley, but all northern trade flows through one narrow pass: Frostgate. Beyond its iron arch lie the pine trails, flooded basins, and volcanic cliffs of the Ashpeak range. Every expedition begins here at the gatehouse, where travelers check their packs and study old survey maps before stepping into winter.",
+  "whyWeJourney": "Early snow swept down the cliffs and sealed the north gate ahead of schedule. Supply wagons cannot move, and the beacon fire on Ashpeak keeps casting ash smoke toward the valley towns. You take the eleven-day watch at Frostgate to clear the ice lock before New Year. Once the gate opens on January 1, the main crossing begins.",
   "boss": {
     "name": "Rime Warden",
     "archetype": "Frost Construct",
-    "enemyProfile": "Formed from packed ice and broken iron, the Rime Warden moves slowly and refuses to melt on its own. Steady daily effort cracks its joints bit by bit.",
-    "introLore": "Snow closes the mountain pass. The Rime Warden blocks the north gate until the new year. Hold your post each day to crack its frozen shell.",
-    "defeatLore": "The Rime Warden splits open and melts into the stones. Frostgate stands clear. The road to Ashpeak opens on January 1."
+    "enemyProfile": "Built from layered glacier ice wedged around rusted gate hinges, the Rime Warden does not chase you. It stands still and waits for hesitation. One burst of effort barely scratches its shell, yet steady daily check-ins crack its joints wide open.",
+    "introLore": "Snow closes the mountain pass and buries the milestone markers under waist-deep drift. The Rime Warden stands braced between the stone pillars of Frostgate, turning every hinge solid white. Hold your post each day to wear down its frozen shell before December 31.",
+    "defeatLore": "A deep seam runs from shoulder to heel. With a low crack, the Rime Warden splits apart and melts across the warm flagstones of the arch. Clear water runs down the gutter, the iron bars groan open, and the northern trail to Ashpeak lies ahead for January 1."
   },
   "chapters": [
     {
@@ -21,7 +21,7 @@
       "title": "Lanterns on the Wall",
       "landmark": "North Watchtower",
       "hpThresholdRatio": 0.0,
-      "loreText": "You take the final watch of the year. The wind bites hard, but the brazier holds a steady flame."
+      "loreText": "You climb the narrow stone stairs above the gatehouse with a tin lantern and chalk logbook. Wind cuts hard across the battlements, and fresh frost coats every rope. Below the wall, the village lamps stay lit as you mark your first watch of the season."
     },
     {
       "id": "winter_2026_c2",
@@ -29,7 +29,7 @@
       "title": "Cracks in the Gate",
       "landmark": "Iron Portcullis",
       "hpThresholdRatio": 0.45,
-      "loreText": "Your strikes wear down the ice along the iron bars. Water drips onto the flagstones beneath the arch."
+      "loreText": "Day after day, heat from your brazier reaches the frozen iron bars. Long hairlines spread through the Rime Warden's breastplate. Meltwater drips steadily onto the flagstones beneath the arch, revealing the carved trail seal that marks the start of the Ashpeak road."
     },
     {
       "id": "winter_2026_c3",
@@ -37,7 +37,7 @@
       "title": "Dawn Over Frostgate",
       "landmark": "Outer Arch",
       "hpThresholdRatio": 0.85,
-      "loreText": "The Warden leans back on weakened joints. One more steady push clears the road for the main crossing."
+      "loreText": "Pale morning light hits the valley rim for the first time all week. The Warden leans heavy on hollow joints, its outer crust falling away in wet sheets. One more steady stretch clears the passage and opens the northern ridge for the full crossing."
     }
   ]
 }

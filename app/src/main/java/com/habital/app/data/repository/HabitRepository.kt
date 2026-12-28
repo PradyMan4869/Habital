@@ -256,6 +256,69 @@ class HabitRepository(
         recalibrateBossHp(currentLogicalDate())
     }
 
+    suspend fun deleteHabit(habitId: String) {
+        val today = currentLogicalDate()
+        database.withTransaction {
+            database.completionEventDao().deleteByHabitId(habitId)
+            database.scheduleRuleDao().deleteByHabitId(habitId)
+            database.pausePeriodDao().deleteByHabitId(habitId)
+            database.srhiResponseDao().deleteByHabitId(habitId)
+            database.habitDao().deleteById(habitId)
+
+            val remainingEvents = database.completionEventDao().getAll()
+            val states = database.campaignStateDao().getAll()
+            for (state in states) {
+                val start = LocalDate.parse(state.startDate)
+                val end = LocalDate.parse(state.endDate)
+                val recomputedDamage = remainingEvents.sumOf { evt ->
+                    val date = LocalDate.parse(evt.logicalDate)
+                    if (!date.isBefore(start) && !date.isAfter(end)) evt.damageDealt else 0
+                }
+                database.campaignStateDao().upsert(
+                    state.copy(
+                        damageDealtTotal = recomputedDamage,
+                        isCompleted = recomputedDamage >= state.bossMaxHp,
+                        lastCalibratedDate = today.toString(),
+                    ),
+                )
+            }
+        }
+        recalibrateBossHp(today)
+    }
+
+    suspend fun resetProgressAndStreaks() {
+        val today = currentLogicalDate()
+        database.withTransaction {
+            database.completionEventDao().deleteAll()
+            database.srhiResponseDao().deleteAll()
+            database.pausePeriodDao().deleteAll()
+            val states = database.campaignStateDao().getAll()
+            for (state in states) {
+                database.campaignStateDao().upsert(
+                    state.copy(
+                        damageDealtTotal = 0,
+                        isCompleted = false,
+                        lastCalibratedDate = today.toString(),
+                    ),
+                )
+            }
+        }
+        recalibrateBossHp(today)
+    }
+
+    suspend fun deleteAllLocalData() {
+        database.withTransaction {
+            database.completionEventDao().deleteAll()
+            database.scheduleRuleDao().deleteAll()
+            database.pausePeriodDao().deleteAll()
+            database.srhiResponseDao().deleteAll()
+            database.campaignStateDao().deleteAll()
+            database.habitDao().deleteAll()
+        }
+        userPreferences.clearAll()
+        ensureActiveCampaignInitialized(currentLogicalDate())
+    }
+
     suspend fun completeHabitToday(
         habitId: String,
         targetDate: LocalDate = currentLogicalDate(),

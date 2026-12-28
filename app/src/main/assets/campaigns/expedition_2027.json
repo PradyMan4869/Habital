@@ -5,14 +5,14 @@
   "isPrologue": false,
   "startDate": "2027-01-01",
   "endDate": "2027-12-20",
-  "worldIntro": "Beyond Frostgate lies the Ashpeak range. Old stone roads connect the lower pines, flooded basins, and volcanic cliffs all the way to the summit beacon.",
-  "whyWeJourney": "Ash smoke drifts south each winter and dims the valley towns. You cross the range across the year to bring the furnace beacon down before December 20.",
+  "worldIntro": "North of Frostgate stretches a vast chain of distinct regions linked by an ancient stone causeway. Green pine valleys rise into drowned spring basins, wind-scoured gravel ridges, steaming sulfur crags, and black basalt cliffs. Old waystations dot the road, left behind by earlier expeditions whose brass markers still point toward the summit of Ashpeak.",
+  "whyWeJourney": "At the top of the range burns the Cinder Colossus, a furnace titan whose smoke drifts south and dims every valley town each winter. No single heroic sprint can reach its bastion across a whole year of weather and terrain. You set out on January 1 to cross every region step by step and bring the summit beacon down before December 20.",
   "boss": {
     "name": "Cinder Colossus",
     "archetype": "Basalt Titan",
-    "enemyProfile": "Built from black cliff rock around a glowing furnace core. It absorbs scattered bursts easily, but steady habits throughout the year wear its armor down.",
-    "introLore": "The Cinder Colossus guards the high pass at Ashpeak. Its furnace heart keeps the valley dark through winter. Cross the range before December 20 to bring the beacon down.",
-    "defeatLore": "The Colossus cools and settles into the ridge. Clear air pours down the valley. Your camp lights a signal fire for the year ahead."
+    "enemyProfile": "Towering slabs of black volcanic rock encase a roaring coal furnace at the Colossus's core. It shrugs off rare outbursts and waits for travelers to quit midway up the cliffs. Steady routines throughout the year cool its iron vents and crack the armor around its heart.",
+    "introLore": "From the outer arch of Frostgate you can see a thin grey column rising past the cloud line. The Cinder Colossus guards the high pass at Ashpeak, its embers glowing red through winter fog. Cross the six regions of the stone road and defeat it before December 20.",
+    "defeatLore": "Steam hisses from every seam as the last coals go dark. The Colossus lowers its heavy arms and settles into the basalt ridge like a weathered cliff. Cold, clear air pours down into the valleys below. Your camp lights a clean signal fire for the new year."
   },
   "chapters": [
     {
@@ -21,7 +21,7 @@
       "title": "The Pine Trail",
       "landmark": "Lower Woods",
       "hpThresholdRatio": 0.0,
-      "loreText": "You leave Frostgate with a light pack. Wet snow lines the lower pines, and the trail markers remain clear."
+      "loreText": "You leave Frostgate with a light pack and a fresh brass compass. Wet snow clings to the lower pines, and old notched trunks guide you past frozen creeks. The pace feels modest at first, yet every logged mile lays the foundation for higher ground."
     },
     {
       "id": "exp_2027_c2",
@@ -29,7 +29,7 @@
       "title": "Sunken Causeway",
       "landmark": "Flooded Basin",
       "hpThresholdRatio": 0.17,
-      "loreText": "Spring thaw fills the low basin. Stone piers rise out of cold water, carrying the old supply road north."
+      "loreText": "Spring thaw fills the wide basin north of the woods. Heavy stone piers rise out of cold grey water, carrying the old supply road between marsh reeds. Travelers who skip the planks lose their footing, while steady steps keep your pack dry."
     },
     {
       "id": "exp_2027_c3",
@@ -37,7 +37,7 @@
       "title": "The Timberline Camp",
       "landmark": "Gravel Ridge",
       "hpThresholdRatio": 0.34,
-      "loreText": "Trees thin out at the ridge. You pitch camp on flat gravel and look across the grey scree toward Ashpeak."
+      "loreText": "Trees thin out and stop along a flat gravel shelf. You pitch your tent behind a low windbreak built by past crews and boil kettle water over dry roots. Far across the grey scree, the twin shoulders of Ashpeak stand clear against evening clouds."
     },
     {
       "id": "exp_2027_c4",
@@ -45,7 +45,7 @@
       "title": "Sulfur Vents",
       "landmark": "Warm Crags",
       "hpThresholdRatio": 0.52,
-      "loreText": "Warm steam rises between cracked boulders. Each steady day brings you closer to the Colossus bastion."
+      "loreText": "Warm steam curls from deep cracks between ochre boulders. The road winds past bubbling pools and old iron survey stakes etched with dates from long ago. You realize half the climb lies behind you, carried forward by ordinary days done well."
     },
     {
       "id": "exp_2027_c5",
@@ -53,7 +53,7 @@
       "title": "Basalt Steps",
       "landmark": "Cliff Stair",
       "hpThresholdRatio": 0.70,
-      "loreText": "Carved stairs climb the cliff face. Below the clouds, smoke lifts from the fortress roof."
+      "loreText": "Hundreds of square stairs climb directly up the dark cliff face. Below the cloud shelf, thin rivers glint like silver thread across the valley you left months ago. Heat radiates from the bastion roof just beyond the final turn."
     },
     {
       "id": "exp_2027_c6",
@@ -61,7 +61,7 @@
       "title": "The Final Ridge",
       "landmark": "Ashpeak Summit",
       "hpThresholdRatio": 0.86,
-      "loreText": "The furnace door stands open. Finish your remaining climbs before December 20 to drop the Colossus."
+      "loreText": "The furnace doors stand wide open on the windswept summit plateau. Orange light cuts through drifting ash as the Colossus braces for the last stand. Hold your routine through the closing stretch before December 20 to cool its heart for good."
     }
   ]
 }

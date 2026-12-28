@@ -5,9 +5,11 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.habital.app.data.audio.AmbientMixState
 import com.habital.app.domain.model.AvatarClass
 import com.habital.app.domain.model.EquipmentSlot
 import com.habital.app.domain.model.ThemeMode
@@ -30,7 +32,22 @@ data class UserPreferencesData(
     val equippedWeaponId: String = "oak_staff",
     val equippedArmorId: String = "traveler_tunic",
     val equippedRelicId: String = "brass_lantern",
-)
+    val ambientEnabled: Boolean = false,
+    val ambientRain: Float = 0f,
+    val ambientWind: Float = 0f,
+    val ambientCampfire: Float = 0f,
+    val ambientCrickets: Float = 0f,
+    val ambientWaves: Float = 0f,
+) {
+    fun toAmbientMixState(): AmbientMixState = AmbientMixState(
+        enabled = ambientEnabled,
+        rain = ambientRain,
+        wind = ambientWind,
+        campfire = ambientCampfire,
+        crickets = ambientCrickets,
+        waves = ambientWaves,
+    ).clamped()
+}
 
 class UserPreferences(
     private val context: Context,
@@ -52,6 +69,12 @@ class UserPreferences(
             equippedWeaponId = prefs[KEY_EQUIPPED_WEAPON_ID]?.takeIf { it.isNotBlank() } ?: "oak_staff",
             equippedArmorId = prefs[KEY_EQUIPPED_ARMOR_ID]?.takeIf { it.isNotBlank() } ?: "traveler_tunic",
             equippedRelicId = prefs[KEY_EQUIPPED_RELIC_ID]?.takeIf { it.isNotBlank() } ?: "brass_lantern",
+            ambientEnabled = prefs[KEY_AMBIENT_ENABLED] ?: false,
+            ambientRain = (prefs[KEY_AMBIENT_RAIN] ?: 0f).coerceIn(0f, 1f),
+            ambientWind = (prefs[KEY_AMBIENT_WIND] ?: 0f).coerceIn(0f, 1f),
+            ambientCampfire = (prefs[KEY_AMBIENT_CAMPFIRE] ?: 0f).coerceIn(0f, 1f),
+            ambientCrickets = (prefs[KEY_AMBIENT_CRICKETS] ?: 0f).coerceIn(0f, 1f),
+            ambientWaves = (prefs[KEY_AMBIENT_WAVES] ?: 0f).coerceIn(0f, 1f),
         )
     }
 
@@ -116,6 +139,30 @@ class UserPreferences(
         }
     }
 
+    suspend fun setAmbientMix(state: AmbientMixState) {
+        val safe = state.clamped()
+        context.habitalDataStore.edit { prefs ->
+            prefs[KEY_AMBIENT_ENABLED] = safe.enabled
+            prefs[KEY_AMBIENT_RAIN] = safe.rain
+            prefs[KEY_AMBIENT_WIND] = safe.wind
+            prefs[KEY_AMBIENT_CAMPFIRE] = safe.campfire
+            prefs[KEY_AMBIENT_CRICKETS] = safe.crickets
+            prefs[KEY_AMBIENT_WAVES] = safe.waves
+        }
+    }
+
+    suspend fun setAmbientEnabled(enabled: Boolean) {
+        context.habitalDataStore.edit { prefs ->
+            prefs[KEY_AMBIENT_ENABLED] = enabled
+        }
+    }
+
+    suspend fun clearAll() {
+        context.habitalDataStore.edit { prefs ->
+            prefs.clear()
+        }
+    }
+
     companion object {
         private val KEY_THEME_MODE = stringPreferencesKey("theme_mode")
         private val KEY_NOTIFICATIONS_ENABLED = booleanPreferencesKey("notifications_enabled")
@@ -128,5 +175,11 @@ class UserPreferences(
         private val KEY_EQUIPPED_WEAPON_ID = stringPreferencesKey("equipped_weapon_id")
         private val KEY_EQUIPPED_ARMOR_ID = stringPreferencesKey("equipped_armor_id")
         private val KEY_EQUIPPED_RELIC_ID = stringPreferencesKey("equipped_relic_id")
+        private val KEY_AMBIENT_ENABLED = booleanPreferencesKey("ambient_enabled")
+        private val KEY_AMBIENT_RAIN = floatPreferencesKey("ambient_rain")
+        private val KEY_AMBIENT_WIND = floatPreferencesKey("ambient_wind")
+        private val KEY_AMBIENT_CAMPFIRE = floatPreferencesKey("ambient_campfire")
+        private val KEY_AMBIENT_CRICKETS = floatPreferencesKey("ambient_crickets")
+        private val KEY_AMBIENT_WAVES = floatPreferencesKey("ambient_waves")
     }
 }

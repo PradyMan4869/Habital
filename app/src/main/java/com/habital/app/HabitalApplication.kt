@@ -1,6 +1,7 @@
 package com.habital.app
 
 import android.app.Application
+import com.habital.app.data.audio.AmbientAudioEngine
 import com.habital.app.data.backup.SafBackupManager
 import com.habital.app.data.campaigns.AssetCampaignRepository
 import com.habital.app.data.local.HabitalDatabase
@@ -31,6 +32,9 @@ class HabitalApplication : Application() {
     lateinit var reminderScheduler: ReminderScheduler
         private set
 
+    lateinit var ambientAudioEngine: AmbientAudioEngine
+        private set
+
     lateinit var habitRepository: HabitRepository
         private set
 
@@ -41,6 +45,7 @@ class HabitalApplication : Application() {
         userPreferences = UserPreferences(this)
         backupManager = SafBackupManager(database)
         reminderScheduler = ReminderScheduler(this)
+        ambientAudioEngine = AmbientAudioEngine()
         habitRepository = HabitRepository(
             database = database,
             campaignRepository = campaignRepository,

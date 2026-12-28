@@ -19,9 +19,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.VolumeOff
+import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -62,6 +65,7 @@ import com.habital.app.domain.model.SrhiInstrument
 import com.habital.app.domain.scheduling.ScheduleEvaluator
 import com.habital.app.ui.analytics.AnalyticsScreen
 import com.habital.app.ui.analytics.AnalyticsViewModel
+import com.habital.app.ui.audio.AmbientMixerSheet
 import com.habital.app.ui.campaign.BossCard
 import com.habital.app.ui.campaign.CampaignScreen
 import com.habital.app.ui.campaign.CampaignViewModel
@@ -128,7 +132,13 @@ fun HabitalApp(
     var editingHabitId by remember { mutableStateOf<String?>(null) }
     var activeSrhiTarget by remember { mutableStateOf<Pair<String, SrhiInstrument>?>(null) }
     var showOnboardingOverlay by remember { mutableStateOf(false) }
+    var showAmbientSheet by remember { mutableStateOf(false) }
     var onboardingLoaded by remember { mutableStateOf(false) }
+
+    val ambientMix = prefs.toAmbientMixState()
+    LaunchedEffect(ambientMix) {
+        app.ambientAudioEngine.updateState(ambientMix)
+    }
 
     LaunchedEffect(prefs, allHabits) {
         if (!onboardingLoaded && prefs.activeCampaignId != null) {
@@ -155,9 +165,10 @@ fun HabitalApp(
     }
 
     BackHandler(
-        enabled = showOnboardingOverlay || overlayRoute != null || selectedExpandedHabitId != null || currentTab != HabitalTab.TODAY,
+        enabled = showAmbientSheet || showOnboardingOverlay || overlayRoute != null || selectedExpandedHabitId != null || currentTab != HabitalTab.TODAY,
     ) {
         when {
+            showAmbientSheet -> showAmbientSheet = false
             showOnboardingOverlay -> showOnboardingOverlay = false
             overlayRoute != null -> overlayRoute = null
             selectedExpandedHabitId != null -> selectedExpandedHabitId = null
@@ -173,6 +184,7 @@ fun HabitalApp(
             campaignTitle = activeCampaignDef?.title ?: "Habital Expedition",
             worldIntro = activeCampaignDef?.worldIntro.orEmpty(),
             whyWeJourney = activeCampaignDef?.whyWeJourney.orEmpty(),
+            enemyProfile = activeCampaignDef?.boss?.enemyProfile.orEmpty(),
             initialAvatarName = prefs.avatarName,
             initialAvatarClass = prefs.avatarClass,
             onFinish = { name, avatarClass ->
@@ -181,6 +193,16 @@ fun HabitalApp(
                     app.userPreferences.setAvatarName(name)
                     app.userPreferences.setAvatarClass(avatarClass)
                     app.userPreferences.setOnboardingCompleted(true)
+                }
+            },
+            onAddFirstHabit = { name, avatarClass ->
+                showOnboardingOverlay = false
+                scope.launch {
+                    app.userPreferences.setAvatarName(name)
+                    app.userPreferences.setAvatarClass(avatarClass)
+                    app.userPreferences.setOnboardingCompleted(true)
+                    currentTab = HabitalTab.TODAY
+                    showCreateHabitSheet = true
                 }
             },
             onSkip = if (showOnboardingOverlay) {
@@ -212,6 +234,7 @@ fun HabitalApp(
                     digestHour = prefs.digestHour,
                     digestMinute = prefs.digestMinute,
                     isGlobalPaused = isGlobalPaused,
+                    ambientMix = ambientMix,
                 ),
                 onBack = { overlayRoute = null },
                 onThemeModeChange = { mode ->
@@ -252,6 +275,21 @@ fun HabitalApp(
                 },
                 onReplayOnboarding = {
                     showOnboardingOverlay = true
+                },
+                onAmbientMixChange = { nextMix ->
+                    scope.launch {
+                        app.userPreferences.setAmbientMix(nextMix)
+                        app.ambientAudioEngine.updateState(nextMix)
+                    }
+                },
+                onResetProgress = {
+                    repository.resetProgressAndStreaks()
+                },
+                onDeleteAllData = {
+                    app.ambientAudioEngine.stop()
+                    repository.deleteAllLocalData()
+                    overlayRoute = null
+                    currentTab = HabitalTab.TODAY
                 },
             )
         }
@@ -320,6 +358,21 @@ fun HabitalApp(
                                     )
                                 },
                                 actions = {
+                                    IconButton(onClick = { showAmbientSheet = true }) {
+                                        Icon(
+                                            imageVector = if (ambientMix.enabled && ambientMix.hasActiveAudio) {
+                                                Icons.Rounded.VolumeUp
+                                            } else {
+                                                Icons.Rounded.MusicNote
+                                            },
+                                            contentDescription = "Ambient audio",
+                                            tint = if (ambientMix.enabled && ambientMix.hasActiveAudio) {
+                                                MaterialTheme.colorScheme.primary
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            },
+                                        )
+                                    }
                                     IconButton(onClick = { overlayRoute = OverlayRoute.Settings }) {
                                         Icon(
                                             imageVector = Icons.Rounded.Settings,
@@ -448,6 +501,18 @@ fun HabitalApp(
                                         },
                                         onLogBadHabit = { habit, isRelapse ->
                                             todayViewModel.logBadHabit(habit, isRelapse)
+                                        },
+                                        onEditHabit = { habitId ->
+                                            editingHabitId = habitId
+                                        },
+                                        onDeleteHabit = { habitId ->
+                                            scope.launch {
+                                                repository.deleteHabit(habitId)
+                                                if (selectedExpandedHabitId == habitId) {
+                                                    selectedExpandedHabitId = null
+                                                }
+                                                snackbarHostState.showSnackbar("Habit deleted. Boss HP updated.")
+                                            }
                                         },
                                         onOpenHabitDetail = { habitId ->
                                             if (isExpanded) {
@@ -616,6 +681,20 @@ fun HabitalApp(
                 },
             )
         }
+    }
+
+    // Ambient soundscape mixer bottom sheet
+    if (showAmbientSheet) {
+        AmbientMixerSheet(
+            state = ambientMix,
+            onDismiss = { showAmbientSheet = false },
+            onStateChange = { nextMix ->
+                scope.launch {
+                    app.userPreferences.setAmbientMix(nextMix)
+                    app.ambientAudioEngine.updateState(nextMix)
+                }
+            },
+        )
     }
 
     // SRBAI / SRHI check-in modal sheet

@@ -204,7 +204,7 @@ private fun QrSendTab(
 
     var currentIndex by remember { mutableIntStateOf(0) }
     var isPlaying by remember { mutableStateOf(true) }
-    var frameDelayMs by remember { mutableLongStateOf(450L) }
+    var frameDelayMs by remember { mutableLongStateOf(550L) }
     var useDenseQr by remember { mutableStateOf(true) }
 
     LaunchedEffect(useDenseQr) {
@@ -345,19 +345,14 @@ private fun QrSendTab(
                             Text(if (isPlaying) "Pause" else "Play")
                         }
                         FilterChip(
-                            selected = frameDelayMs == 700L,
-                            onClick = { frameDelayMs = 700L },
+                            selected = frameDelayMs == 850L,
+                            onClick = { frameDelayMs = 850L },
                             label = { Text("Slow") },
                         )
                         FilterChip(
-                            selected = frameDelayMs == 450L,
-                            onClick = { frameDelayMs = 450L },
+                            selected = frameDelayMs == 550L,
+                            onClick = { frameDelayMs = 550L },
                             label = { Text("Normal") },
-                        )
-                        FilterChip(
-                            selected = frameDelayMs == 280L,
-                            onClick = { frameDelayMs = 280L },
-                            label = { Text("Fast") },
                         )
                     }
                 }

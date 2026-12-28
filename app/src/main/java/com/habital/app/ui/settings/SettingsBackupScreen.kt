@@ -25,10 +25,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.PauseCircle
 import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material3.AlertDialog
@@ -61,11 +64,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import com.habital.app.data.audio.AmbientMixState
 import com.habital.app.data.backup.BackupPayload
 import com.habital.app.data.backup.BackupSummary
 import com.habital.app.data.backup.BackupValidationResult
 import com.habital.app.data.backup.MergeResult
 import com.habital.app.domain.model.ThemeMode
+import com.habital.app.ui.audio.AmbientMixerSheet
 import com.habital.app.ui.sync.QrSyncSheet
 import com.habital.app.ui.theme.HabitalTheme
 import com.habital.app.ui.theme.HabitalThemeTokens
@@ -81,6 +86,7 @@ data class SettingsUiState(
     val digestHour: Int = 20,
     val digestMinute: Int = 0,
     val isGlobalPaused: Boolean = false,
+    val ambientMix: AmbientMixState = AmbientMixState(),
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -97,6 +103,9 @@ fun SettingsBackupScreen(
     onApplyImport: suspend (BackupPayload) -> Unit,
     onApplyMergeImport: (suspend (BackupPayload) -> MergeResult)? = null,
     onReplayOnboarding: () -> Unit = {},
+    onAmbientMixChange: (AmbientMixState) -> Unit = {},
+    onResetProgress: suspend () -> Unit = {},
+    onDeleteAllData: suspend () -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -106,6 +115,9 @@ fun SettingsBackupScreen(
     var pendingImport by remember { mutableStateOf<BackupValidationResult.Valid?>(null) }
     var pendingImportFromQr by remember { mutableStateOf(false) }
     var showQrSyncSheet by remember { mutableStateOf(false) }
+    var showAmbientSheet by remember { mutableStateOf(false) }
+    var showResetProgressDialog by remember { mutableStateOf(false) }
+    var showDeleteAllDialog by remember { mutableStateOf(false) }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
@@ -360,6 +372,56 @@ fun SettingsBackupScreen(
                 }
             }
 
+            // Ambient Audio card
+            SettingsSectionCard(title = "Ambient audio") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.GraphicEq,
+                            contentDescription = null,
+                            tint = if (state.ambientMix.enabled) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                        )
+                        Column {
+                            Text(
+                                text = "Local soundscape",
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = "Generated locally. Adds 0 KB of audio files.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    Switch(
+                        checked = state.ambientMix.enabled,
+                        onCheckedChange = { enabled ->
+                            onAmbientMixChange(state.ambientMix.copy(enabled = enabled))
+                        },
+                    )
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+                OutlinedButton(
+                    onClick = { showAmbientSheet = true },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("Open Sound Mixer")
+                }
+            }
+
             // Traveler & Story card
             SettingsSectionCard(title = "Traveler and story") {
                 Text(
@@ -445,6 +507,49 @@ fun SettingsBackupScreen(
                 }
             }
 
+            // Data & Reset card
+            SettingsSectionCard(title = "Data and reset") {
+                Text(
+                    text = "These actions cannot be undone. Export a backup first if you want a copy.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                OutlinedButton(
+                    onClick = { showResetProgressDialog = true },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.RestartAlt,
+                        contentDescription = null,
+                        tint = HabitalThemeTokens.colors.boss,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Reset Streaks & Progress",
+                        color = HabitalThemeTokens.colors.boss,
+                    )
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = { showDeleteAllDialog = true },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.DeleteForever,
+                        contentDescription = null,
+                        tint = HabitalThemeTokens.colors.boss,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Delete All Local Data",
+                        color = HabitalThemeTokens.colors.boss,
+                    )
+                }
+            }
+
             // Privacy card
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
@@ -480,6 +585,84 @@ fun SettingsBackupScreen(
             Spacer(modifier = Modifier.height(16.dp))
             }
         }
+    }
+
+    if (showAmbientSheet) {
+        AmbientMixerSheet(
+            state = state.ambientMix,
+            onDismiss = { showAmbientSheet = false },
+            onStateChange = onAmbientMixChange,
+        )
+    }
+
+    if (showResetProgressDialog) {
+        AlertDialog(
+            onDismissRequest = { showResetProgressDialog = false },
+            title = { Text("Reset streaks and progress?") },
+            text = {
+                Text("This keeps your habits and schedules. It clears check-ins, SRHI logs, and pause periods, and resets campaign damage to 0.")
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showResetProgressDialog = false
+                        scope.launch {
+                            runCatching { onResetProgress() }
+                                .onSuccess {
+                                    statusMessage = "Progress reset."
+                                    isErrorStatus = false
+                                }
+                                .onFailure { err ->
+                                    statusMessage = err.message ?: "Could not reset progress."
+                                    isErrorStatus = true
+                                }
+                        }
+                    },
+                ) {
+                    Text("Reset", color = HabitalThemeTokens.colors.boss)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showResetProgressDialog = false }) {
+                    Text("Cancel")
+                }
+            },
+        )
+    }
+
+    if (showDeleteAllDialog) {
+        AlertDialog(
+            onDismissRequest = { showDeleteAllDialog = false },
+            title = { Text("Delete all local data?") },
+            text = {
+                Text("This wipes all habits, check-ins, campaign progress, and settings. You will return to the welcome screen.")
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDeleteAllDialog = false
+                        scope.launch {
+                            runCatching { onDeleteAllData() }
+                                .onSuccess {
+                                    statusMessage = "All local data deleted."
+                                    isErrorStatus = false
+                                }
+                                .onFailure { err ->
+                                    statusMessage = err.message ?: "Could not delete data."
+                                    isErrorStatus = true
+                                }
+                        }
+                    },
+                ) {
+                    Text("Delete all", color = HabitalThemeTokens.colors.boss)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteAllDialog = false }) {
+                    Text("Cancel")
+                }
+            },
+        )
     }
 
     if (showQrSyncSheet) {

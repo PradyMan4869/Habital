@@ -1,10 +1,12 @@
 package com.habital.app.ui.today
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -137,11 +139,15 @@ fun TodayScreen(
     modifier: Modifier = Modifier,
     onCompleteNumericHabit: ((TodayHabitUi, Double) -> Unit)? = null,
     onLogBadHabit: ((TodayHabitUi, Boolean) -> Unit)? = null,
+    onEditHabit: ((String) -> Unit)? = null,
+    onDeleteHabit: ((String) -> Unit)? = null,
     rightPane: (@Composable () -> Unit)? = null,
 ) {
     val dueTotal = uiState.recoveryHabits.size + uiState.dueHabits.size + uiState.completedHabits.size
     val doneCount = uiState.completedHabits.size
     var numericDialogHabit by remember { mutableStateOf<TodayHabitUi?>(null) }
+    var actionMenuHabit by remember { mutableStateOf<TodayHabitUi?>(null) }
+    var deleteConfirmHabit by remember { mutableStateOf<TodayHabitUi?>(null) }
 
     val handleToggle: (TodayHabitUi) -> Unit = { habit ->
         if (!habit.isCompletedToday && habit.habitKind == HabitKind.NUMERIC && onCompleteNumericHabit != null) {
@@ -226,6 +232,9 @@ fun TodayScreen(
                                 onToggle = { handleToggle(habit) },
                                 onLogBadHabit = onLogBadHabit?.let { cb -> { relapse -> cb(habit, relapse) } },
                                 onOpenDetail = { onOpenHabitDetail(habit.id) },
+                                onLongPress = if (onEditHabit != null || onDeleteHabit != null) {
+                                    { actionMenuHabit = habit }
+                                } else null,
                             )
                         }
                     }
@@ -244,6 +253,9 @@ fun TodayScreen(
                                 onToggle = { handleToggle(habit) },
                                 onLogBadHabit = onLogBadHabit?.let { cb -> { relapse -> cb(habit, relapse) } },
                                 onOpenDetail = { onOpenHabitDetail(habit.id) },
+                                onLongPress = if (onEditHabit != null || onDeleteHabit != null) {
+                                    { actionMenuHabit = habit }
+                                } else null,
                             )
                         }
                     }
@@ -262,6 +274,9 @@ fun TodayScreen(
                                 onToggle = { handleToggle(habit) },
                                 onLogBadHabit = onLogBadHabit?.let { cb -> { relapse -> cb(habit, relapse) } },
                                 onOpenDetail = { onOpenHabitDetail(habit.id) },
+                                onLongPress = if (onEditHabit != null || onDeleteHabit != null) {
+                                    { actionMenuHabit = habit }
+                                } else null,
                             )
                         }
                     }
@@ -319,6 +334,79 @@ fun TodayScreen(
             onSave = { value ->
                 numericDialogHabit = null
                 onCompleteNumericHabit(dialogHabit, value)
+            },
+        )
+    }
+
+    val menuHabit = actionMenuHabit
+    if (menuHabit != null) {
+        AlertDialog(
+            onDismissRequest = { actionMenuHabit = null },
+            title = { Text(menuHabit.title) },
+            text = {
+                Text(
+                    text = "Choose an action for this habit.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
+            confirmButton = {
+                if (onEditHabit != null) {
+                    Button(
+                        onClick = {
+                            actionMenuHabit = null
+                            onEditHabit(menuHabit.id)
+                        },
+                    ) {
+                        Text("Edit")
+                    }
+                }
+            },
+            dismissButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (onDeleteHabit != null) {
+                        TextButton(
+                            onClick = {
+                                actionMenuHabit = null
+                                deleteConfirmHabit = menuHabit
+                            },
+                        ) {
+                            Text("Delete", color = HabitalThemeTokens.colors.boss)
+                        }
+                    }
+                    TextButton(onClick = { actionMenuHabit = null }) {
+                        Text("Cancel")
+                    }
+                }
+            },
+        )
+    }
+
+    val confirmDelete = deleteConfirmHabit
+    if (confirmDelete != null && onDeleteHabit != null) {
+        AlertDialog(
+            onDismissRequest = { deleteConfirmHabit = null },
+            title = { Text("Delete ${confirmDelete.title}?") },
+            text = {
+                Text(
+                    text = "This removes the habit and all its history. Boss HP and damage dealt will rescale from your remaining habits.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        deleteConfirmHabit = null
+                        onDeleteHabit(confirmDelete.id)
+                    },
+                ) {
+                    Text("Delete")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleteConfirmHabit = null }) {
+                    Text("Cancel")
+                }
             },
         )
     }
@@ -562,12 +650,14 @@ private fun SectionHeader(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TodayHabitRow(
     habit: TodayHabitUi,
     onToggle: () -> Unit,
     onLogBadHabit: ((isRelapse: Boolean) -> Unit)?,
     onOpenDetail: () -> Unit,
+    onLongPress: (() -> Unit)? = null,
 ) {
     val extended = HabitalThemeTokens.colors
     val dotColor = parseHabitColor(habit.accentHex, MaterialTheme.colorScheme.primary)
@@ -588,7 +678,10 @@ private fun TodayHabitRow(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onOpenDetail),
+            .combinedClickable(
+                onClick = onOpenDetail,
+                onLongClick = onLongPress,
+            ),
         shape = MaterialTheme.shapes.medium,
         colors = CardDefaults.cardColors(
             containerColor = if (habit.isCompletedToday) {
