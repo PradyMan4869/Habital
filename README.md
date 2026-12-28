@@ -1,8 +1,12 @@
 # Habital
 
+[![Latest Release](https://img.shields.io/github/v/release/PradyMan4869/Habital?include_prereleases&label=Latest%20Release)](https://github.com/PradyMan4869/Habital/releases/latest)
+
 Habital is a private, offline, single-player Android habit tracker built with Kotlin and Jetpack Compose.
 
 It has no internet permission, no accounts, no ads, no payments, and no leaderboards. All data stays on your device.
+
+**[Download the latest APK](https://github.com/PradyMan4869/Habital/releases/latest)**
 
 ## Features
 
@@ -41,7 +45,7 @@ The debug APK is written to:
 
 ## Install on a Device
 
-Download the APK from the GitHub Releases page onto your Android phone or tablet and open it to install (allow installing from unknown sources if prompted), or install over USB:
+Download the APK from the [latest GitHub Release](https://github.com/PradyMan4869/Habital/releases/latest) onto your Android phone or tablet and open it to install (allow installing from unknown sources if prompted), or install over USB:
 
 ```powershell
 android run --apks="app\build\outputs\apk\debug\app-debug.apk"
