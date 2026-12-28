@@ -32,6 +32,11 @@ data class BackupHabitDto(
     val reminderHour: Int? = null,
     val reminderMinute: Int? = null,
     val sortOrder: Int = 0,
+    val habitKind: String = "BOOLEAN",
+    val category: String = "GENERAL",
+    val targetValue: Double = 1.0,
+    val unitLabel: String = "",
+    val badHabitMaxDamage: Int = 10,
 )
 
 @Serializable
@@ -61,6 +66,11 @@ data class BackupCompletionEventDto(
     val penaltyMultiplier: Double,
     val damageDealt: Int,
     val missedCountBeforeTap: Int,
+    val recordedValue: Double = 1.0,
+    val isRelapse: Boolean = false,
+    val categoryMultiplier: Double = 1.0,
+    val equipmentMultiplier: Double = 1.0,
+    val cleanStreakDay: Int = 0,
 )
 
 @Serializable
@@ -101,6 +111,9 @@ data class BackupPreferencesDto(
     val digestHour: Int = 20,
     val digestMinute: Int = 0,
     val activeCampaignId: String? = null,
+    val onboardingCompleted: Boolean = false,
+    val avatarName: String = "Traveler",
+    val avatarClass: String = "SCOUT",
 )
 
 @Serializable
@@ -200,6 +213,11 @@ class SafBackupManager(
                     reminderHour = it.reminderHour,
                     reminderMinute = it.reminderMinute,
                     sortOrder = it.sortOrder,
+                    habitKind = it.habitKind,
+                    category = it.category,
+                    targetValue = it.targetValue,
+                    unitLabel = it.unitLabel,
+                    badHabitMaxDamage = it.badHabitMaxDamage,
                 )
             },
             scheduleRules = db.scheduleRuleDao().getAll().map {
@@ -229,6 +247,11 @@ class SafBackupManager(
                     penaltyMultiplier = it.penaltyMultiplier,
                     damageDealt = it.damageDealt,
                     missedCountBeforeTap = it.missedCountBeforeTap,
+                    recordedValue = it.recordedValue,
+                    isRelapse = it.isRelapse,
+                    categoryMultiplier = it.categoryMultiplier,
+                    equipmentMultiplier = it.equipmentMultiplier,
+                    cleanStreakDay = it.cleanStreakDay,
                 )
             },
             pausePeriods = db.pausePeriodDao().getAll().map {
@@ -294,6 +317,11 @@ class SafBackupManager(
                 reminderHour = it.reminderHour,
                 reminderMinute = it.reminderMinute,
                 sortOrder = it.sortOrder,
+                habitKind = it.habitKind,
+                category = it.category,
+                targetValue = it.targetValue,
+                unitLabel = it.unitLabel,
+                badHabitMaxDamage = it.badHabitMaxDamage,
             )
         }
         val ruleEntities = payload.scheduleRules.map {
@@ -323,6 +351,11 @@ class SafBackupManager(
                 penaltyMultiplier = it.penaltyMultiplier,
                 damageDealt = it.damageDealt,
                 missedCountBeforeTap = it.missedCountBeforeTap,
+                recordedValue = it.recordedValue,
+                isRelapse = it.isRelapse,
+                categoryMultiplier = it.categoryMultiplier,
+                equipmentMultiplier = it.equipmentMultiplier,
+                cleanStreakDay = it.cleanStreakDay,
             )
         }
         val pauseEntities = payload.pausePeriods.map {
@@ -375,7 +408,8 @@ class SafBackupManager(
     }
 
     companion object {
-        const val SUPPORTED_SCHEMA_VERSION = 1
+        const val MIN_SUPPORTED_SCHEMA_VERSION = 1
+        const val SUPPORTED_SCHEMA_VERSION = 2
 
         private val parser = Json {
             ignoreUnknownKeys = true
@@ -392,9 +426,9 @@ class SafBackupManager(
                 return BackupValidationResult.Invalid("Invalid JSON format: ${e.message ?: "parse error"}")
             }
 
-            if (payload.schemaVersion != SUPPORTED_SCHEMA_VERSION) {
+            if (payload.schemaVersion !in MIN_SUPPORTED_SCHEMA_VERSION..SUPPORTED_SCHEMA_VERSION) {
                 return BackupValidationResult.Invalid(
-                    "Unsupported backup schema version ${payload.schemaVersion}. Expected $SUPPORTED_SCHEMA_VERSION.",
+                    "Unsupported backup schema version ${payload.schemaVersion}. Expected $MIN_SUPPORTED_SCHEMA_VERSION or $SUPPORTED_SCHEMA_VERSION.",
                 )
             }
 

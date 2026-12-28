@@ -5,9 +5,12 @@
   "isPrologue": false,
   "startDate": "2027-01-01",
   "endDate": "2027-12-20",
+  "worldIntro": "Beyond Frostgate lies the Ashpeak range. Old stone roads connect the lower pines, flooded basins, and volcanic cliffs all the way to the summit beacon.",
+  "whyWeJourney": "Ash smoke drifts south each winter and dims the valley towns. You cross the range across the year to bring the furnace beacon down before December 20.",
   "boss": {
     "name": "Cinder Colossus",
     "archetype": "Basalt Titan",
+    "enemyProfile": "Built from black cliff rock around a glowing furnace core. It absorbs scattered bursts easily, but steady habits throughout the year wear its armor down.",
     "introLore": "The Cinder Colossus guards the high pass at Ashpeak. Its furnace heart keeps the valley dark through winter. Cross the range before December 20 to bring the beacon down.",
     "defeatLore": "The Colossus cools and settles into the ridge. Clear air pours down the valley. Your camp lights a signal fire for the year ahead."
   },

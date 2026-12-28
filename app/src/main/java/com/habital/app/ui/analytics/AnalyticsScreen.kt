@@ -51,9 +51,12 @@ import com.habital.app.domain.analytics.HeatmapCell
 import com.habital.app.domain.analytics.TimeOfDayCurve
 import com.habital.app.domain.analytics.TimeWindow
 import com.habital.app.domain.model.Habit
+import com.habital.app.domain.model.HabitCategory
+import com.habital.app.domain.model.HabitDamageStat
 import com.habital.app.domain.model.ThemeMode
 import com.habital.app.ui.theme.HabitalTheme
 import com.habital.app.ui.theme.HabitalThemeTokens
+import com.habital.app.ui.theme.parseHabitColor
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.TextStyle
@@ -76,6 +79,7 @@ data class AnalyticsUiState(
         weakestDay = null,
     ),
     val totalCompletions: Int = 0,
+    val damageByHabit: List<HabitDamageStat> = emptyList(),
 )
 
 @Composable
@@ -130,6 +134,7 @@ fun AnalyticsScreen(
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )
 
+                // Day-of-week normalized bar chart card
                 if (isExpanded) {
                     Row(
                         modifier = Modifier
@@ -157,6 +162,12 @@ fun AnalyticsScreen(
                         modifier = Modifier.padding(horizontal = 16.dp),
                     )
                 }
+
+                // Damage by Habit card
+                DamageByHabitCard(
+                    stats = state.damageByHabit,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
 
                 Spacer(modifier = Modifier.height(8.dp))
             }
@@ -614,6 +625,100 @@ private fun WindowBadge(
 }
 
 @Composable
+private fun DamageByHabitCard(
+    stats: List<HabitDamageStat>,
+    modifier: Modifier = Modifier,
+) {
+    val maxDamage = (stats.maxOfOrNull { it.totalDamage } ?: 0).coerceAtLeast(1)
+    val trackColor = MaterialTheme.colorScheme.surfaceVariant
+    val primary = MaterialTheme.colorScheme.primary
+
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, HabitalThemeTokens.colors.border),
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                text = "Damage by habit",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = "Total boss damage each habit has dealt.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            if (stats.isEmpty()) {
+                EmptyChartBox("Complete a habit to see its boss damage.")
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    stats.forEach { stat ->
+                        val barColor = parseHabitColor(stat.colorHex, primary)
+                        val fraction = (stat.totalDamage.toFloat() / maxDamage.toFloat()).coerceIn(0f, 1f)
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    Text(
+                                        text = stat.title,
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                    Surface(
+                                        color = barColor.copy(alpha = 0.14f),
+                                        shape = RoundedCornerShape(6.dp),
+                                    ) {
+                                        Text(
+                                            text = stat.category.label,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = barColor,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = "${stat.totalDamage} dmg · ${stat.eventCount}x",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(10.dp)
+                                    .background(trackColor, RoundedCornerShape(5.dp)),
+                            ) {
+                                if (fraction > 0f) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth(fraction)
+                                            .height(10.dp)
+                                            .background(barColor, RoundedCornerShape(5.dp)),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun EmptyChartBox(message: String) {
     Box(
         modifier = Modifier
@@ -723,5 +828,9 @@ private fun sampleAnalyticsState(): AnalyticsUiState {
             weakestDay = DayOfWeek.FRIDAY,
         ),
         totalCompletions = 111,
+        damageByHabit = listOf(
+            HabitDamageStat("h1", "Morning walk", HabitCategory.HEALTH, "#1A7F64", 620, 62),
+            HabitDamageStat("h2", "Read 20 pages", HabitCategory.STUDY, "#C87D1A", 480, 49),
+        ),
     )
 }

@@ -56,6 +56,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.habital.app.domain.analytics.HeatmapCell
 import com.habital.app.domain.model.Habit
+import com.habital.app.domain.model.HabitKind
 import com.habital.app.domain.model.IntervalAnchorMode
 import com.habital.app.domain.model.QuotaWindowMode
 import com.habital.app.domain.model.ScheduleRule
@@ -63,8 +64,10 @@ import com.habital.app.domain.model.ScheduleType
 import com.habital.app.domain.model.SrhiInstrument
 import com.habital.app.domain.model.SrhiResponse
 import com.habital.app.domain.model.ThemeMode
+import com.habital.app.ui.theme.HabitIconCatalog
 import com.habital.app.ui.theme.HabitalTheme
 import com.habital.app.ui.theme.HabitalThemeTokens
+import com.habital.app.ui.theme.parseHabitColor
 import java.time.LocalDate
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -75,6 +78,7 @@ data class HabitDetailUiState(
     val miniHeatmapCells: List<HeatmapCell>,
     val srhiHistory: List<SrhiResponse>,
     val completedCount: Int,
+    val totalDamage: Int = 0,
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -126,6 +130,70 @@ fun HabitDetailScreen(
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
+            // Identity & metadata summary
+            val habitColor = parseHabitColor(state.habit.categoryColorHex, MaterialTheme.colorScheme.primary)
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, HabitalThemeTokens.colors.border),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Surface(
+                        color = habitColor.copy(alpha = 0.16f),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.size(48.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = HabitIconCatalog.iconFor(state.habit.iconKey),
+                                contentDescription = null,
+                                tint = habitColor,
+                                modifier = Modifier.size(26.dp),
+                            )
+                        }
+                    }
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Surface(
+                            color = habitColor.copy(alpha = 0.14f),
+                            shape = RoundedCornerShape(6.dp),
+                        ) {
+                            Text(
+                                text = "${state.habit.category.label} · ${formatMultiplier(state.habit.category.damageMultiplier)}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = habitColor,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                            )
+                        }
+                        Text(
+                            text = formatHabitKindSummary(state.habit),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(
+                            text = "${state.totalDamage}",
+                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        Text(
+                            text = "total dmg",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+
             if (state.habit.description.isNotBlank()) {
                 Text(
                     text = state.habit.description,
@@ -425,6 +493,29 @@ private fun MiniHeatmapCanvas(
             )
         }
     }
+}
+
+internal fun formatHabitKindSummary(habit: Habit): String {
+    return when (habit.habitKind) {
+        HabitKind.BOOLEAN -> "Type: Yes / No"
+        HabitKind.NUMERIC -> {
+            val targetStr = if (habit.targetValue % 1.0 == 0.0) {
+                habit.targetValue.toInt().toString()
+            } else {
+                habit.targetValue.toString()
+            }
+            val unitSuffix = if (habit.unitLabel.isNotBlank()) " ${habit.unitLabel}" else ""
+            "Target: $targetStr$unitSuffix"
+        }
+        HabitKind.BAD_HABIT -> "Clean streak cap: ${habit.badHabitMaxDamage} dmg"
+    }
+}
+
+private fun formatMultiplier(multiplier: Double): String {
+    val formatted = String.format(Locale.US, "%.2f", multiplier)
+        .trimEnd('0')
+        .trimEnd('.')
+    return "${formatted}x"
 }
 
 internal fun formatScheduleSummary(rule: ScheduleRule?): String {

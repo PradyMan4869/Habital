@@ -66,6 +66,7 @@ import com.habital.app.ui.campaign.CampaignViewModel
 import com.habital.app.ui.habitdetail.HabitDetailScreen
 import com.habital.app.ui.habitdetail.HabitDetailUiState
 import com.habital.app.ui.habitdetail.HabitEditorSheet
+import com.habital.app.ui.onboarding.OnboardingScreen
 import com.habital.app.ui.settings.SettingsBackupScreen
 import com.habital.app.ui.settings.SettingsUiState
 import com.habital.app.ui.srhi.SrhiCheckInSheet
@@ -119,6 +120,16 @@ fun HabitalApp(
     var showCreateHabitSheet by remember { mutableStateOf(false) }
     var editingHabitId by remember { mutableStateOf<String?>(null) }
     var activeSrhiTarget by remember { mutableStateOf<Pair<String, SrhiInstrument>?>(null) }
+    var showOnboardingOverlay by remember { mutableStateOf(false) }
+    var onboardingLoaded by remember { mutableStateOf(false) }
+
+    LaunchedEffect(prefs, allHabits) {
+        if (!onboardingLoaded && prefs.activeCampaignId != null) {
+            onboardingLoaded = true
+        }
+    }
+
+    val shouldShowAutoOnboarding = !prefs.onboardingCompleted && allHabits.isEmpty() && onboardingLoaded
 
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -134,6 +145,38 @@ fun HabitalApp(
                 todayViewModel.undoHabit(event.undoHabitId)
             }
         }
+    }
+
+    if (showOnboardingOverlay || shouldShowAutoOnboarding) {
+        val activeCampaignDef = repository.campaignDefinitions.firstOrNull {
+            it.campaignId == campaignState.campaignId
+        } ?: repository.campaignDefinitions.firstOrNull()
+        OnboardingScreen(
+            campaignTitle = activeCampaignDef?.title ?: "Habital Expedition",
+            worldIntro = activeCampaignDef?.worldIntro.orEmpty(),
+            whyWeJourney = activeCampaignDef?.whyWeJourney.orEmpty(),
+            initialAvatarName = prefs.avatarName,
+            initialAvatarClass = prefs.avatarClass,
+            onFinish = { name, avatarClass ->
+                showOnboardingOverlay = false
+                scope.launch {
+                    app.userPreferences.setAvatarName(name)
+                    app.userPreferences.setAvatarClass(avatarClass)
+                    app.userPreferences.setOnboardingCompleted(true)
+                }
+            },
+            onSkip = if (showOnboardingOverlay) {
+                { showOnboardingOverlay = false }
+            } else {
+                {
+                    showOnboardingOverlay = false
+                    scope.launch {
+                        app.userPreferences.setOnboardingCompleted(true)
+                    }
+                }
+            },
+        )
+        return
     }
 
     when (val route = overlayRoute) {
@@ -188,6 +231,9 @@ fun HabitalApp(
                 },
                 onApplyMergeImport = { payload ->
                     repository.applyMergedImport(payload, appVersion = BuildConfig.VERSION_NAME)
+                },
+                onReplayOnboarding = {
+                    showOnboardingOverlay = true
                 },
             )
         }
@@ -379,6 +425,12 @@ fun HabitalApp(
                                     TodayScreen(
                                         uiState = todayState,
                                         onToggleHabit = { habit -> todayViewModel.toggleHabit(habit) },
+                                        onCompleteNumericHabit = { habit, value ->
+                                            todayViewModel.completeNumericHabit(habit, value)
+                                        },
+                                        onLogBadHabit = { habit, isRelapse ->
+                                            todayViewModel.logBadHabit(habit, isRelapse)
+                                        },
                                         onOpenHabitDetail = { habitId ->
                                             if (isExpanded) {
                                                 selectedExpandedHabitId = habitId
@@ -456,6 +508,7 @@ fun HabitalApp(
                         title = input.title,
                         description = input.description,
                         categoryColorHex = input.categoryColorHex,
+                        iconKey = input.iconKey,
                         scheduleType = input.scheduleType,
                         intervalDays = input.intervalDays,
                         intervalAnchorMode = input.intervalAnchorMode,
@@ -464,6 +517,11 @@ fun HabitalApp(
                         quotaWindowMode = input.quotaWindowMode,
                         reminderHour = input.reminderHour,
                         reminderMinute = input.reminderMinute,
+                        habitKind = input.habitKind,
+                        category = input.category,
+                        targetValue = input.targetValue,
+                        unitLabel = input.unitLabel,
+                        badHabitMaxDamage = input.badHabitMaxDamage,
                     )
                     if (input.reminderHour != null && input.reminderMinute != null && prefs.notificationsEnabled) {
                         app.reminderScheduler.scheduleHabitReminder(
@@ -502,9 +560,14 @@ fun HabitalApp(
                             title = input.title,
                             description = input.description,
                             categoryColorHex = input.categoryColorHex,
-                            iconKey = existingHabit.iconKey,
+                            iconKey = input.iconKey,
                             reminderHour = input.reminderHour,
                             reminderMinute = input.reminderMinute,
+                            habitKind = input.habitKind,
+                            category = input.category,
+                            targetValue = input.targetValue,
+                            unitLabel = input.unitLabel,
+                            badHabitMaxDamage = input.badHabitMaxDamage,
                         )
                         repository.updateScheduleRule(
                             habitId = existingHabit.id,

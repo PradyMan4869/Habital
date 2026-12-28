@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -50,16 +51,22 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.habital.app.domain.model.Habit
+import com.habital.app.domain.model.HabitCategory
+import com.habital.app.domain.model.HabitKind
 import com.habital.app.domain.model.IntervalAnchorMode
 import com.habital.app.domain.model.QuotaWindowMode
 import com.habital.app.domain.model.ScheduleRule
 import com.habital.app.domain.model.ScheduleType
 import com.habital.app.domain.model.ThemeMode
+import com.habital.app.ui.theme.HabitColorPalette
+import com.habital.app.ui.theme.HabitIconCatalog
 import com.habital.app.ui.theme.HabitalTheme
 import com.habital.app.ui.theme.HabitalThemeTokens
+import com.habital.app.ui.theme.parseHabitColor
 import java.time.LocalDate
 import java.util.Locale
 
@@ -67,6 +74,12 @@ data class HabitEditorInput(
     val title: String,
     val description: String,
     val categoryColorHex: String,
+    val iconKey: String = "leaf",
+    val category: HabitCategory = HabitCategory.GENERAL,
+    val habitKind: HabitKind = HabitKind.BOOLEAN,
+    val targetValue: Double = 1.0,
+    val unitLabel: String = "",
+    val badHabitMaxDamage: Int = 10,
     val scheduleType: ScheduleType,
     val intervalDays: Int?,
     val intervalAnchorMode: IntervalAnchorMode,
@@ -75,15 +88,6 @@ data class HabitEditorInput(
     val quotaWindowMode: QuotaWindowMode,
     val reminderHour: Int?,
     val reminderMinute: Int?,
-)
-
-private val ColorSwatches = listOf(
-    "#1A7F64" to "Emerald",
-    "#2F6F9F" to "Slate Blue",
-    "#C87D1A" to "Ochre",
-    "#C94B43" to "Ember",
-    "#6B5B95" to "Plum",
-    "#4A7C59" to "Pine",
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -122,7 +126,28 @@ internal fun HabitEditorContent(
     var title by remember(existingHabit?.id) { mutableStateOf(existingHabit?.title.orEmpty()) }
     var description by remember(existingHabit?.id) { mutableStateOf(existingHabit?.description.orEmpty()) }
     var colorHex by remember(existingHabit?.id) {
-        mutableStateOf(existingHabit?.categoryColorHex ?: ColorSwatches.first().first)
+        mutableStateOf(existingHabit?.categoryColorHex ?: HabitColorPalette.first().hex)
+    }
+    var iconKey by remember(existingHabit?.id) {
+        mutableStateOf(existingHabit?.iconKey ?: HabitIconCatalog.options.first().key)
+    }
+    var category by remember(existingHabit?.id) {
+        mutableStateOf(existingHabit?.category ?: HabitCategory.GENERAL)
+    }
+    var habitKind by remember(existingHabit?.id) {
+        mutableStateOf(existingHabit?.habitKind ?: HabitKind.BOOLEAN)
+    }
+    var targetValueText by remember(existingHabit?.id) {
+        val initial = existingHabit?.targetValue ?: 8000.0
+        mutableStateOf(
+            if (initial % 1.0 == 0.0) initial.toInt().toString() else initial.toString(),
+        )
+    }
+    var unitLabel by remember(existingHabit?.id) {
+        mutableStateOf(existingHabit?.unitLabel.orEmpty())
+    }
+    var badHabitMaxDamage by remember(existingHabit?.id) {
+        mutableIntStateOf(existingHabit?.badHabitMaxDamage ?: 10)
     }
     var scheduleType by remember(existingRule?.id) {
         mutableStateOf(existingRule?.type ?: ScheduleType.DAILY)
@@ -159,7 +184,9 @@ internal fun HabitEditorContent(
         mutableIntStateOf(existingHabit?.reminderMinute ?: 0)
     }
 
-    val canSave = title.trim().isNotEmpty()
+    val parsedTarget = targetValueText.toDoubleOrNull()
+    val numericValid = habitKind != HabitKind.NUMERIC || (parsedTarget != null && parsedTarget > 0.0)
+    val canSave = title.trim().isNotEmpty() && numericValid
 
     Column(
         modifier = modifier
@@ -172,21 +199,19 @@ internal fun HabitEditorContent(
             style = MaterialTheme.typography.headlineSmall,
             color = MaterialTheme.colorScheme.onSurface,
         )
-        if (isEditing) {
-            Spacer(modifier = Modifier.height(6.dp))
-            Surface(
-                color = MaterialTheme.colorScheme.secondaryContainer,
-                shape = RoundedCornerShape(10.dp),
-            ) {
-                Text(
-                    text = "Schedule edits start today. Past dates keep their old schedule.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                )
-            }
+        Spacer(modifier = Modifier.height(6.dp))
+        Surface(
+            color = MaterialTheme.colorScheme.secondaryContainer,
+            shape = RoundedCornerShape(10.dp),
+        ) {
+            Text(
+                text = "Starts today. Past dates stay untouched.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+            )
         }
 
         Spacer(modifier = Modifier.height(14.dp))
@@ -216,7 +241,47 @@ internal fun HabitEditorContent(
                 modifier = Modifier.fillMaxWidth(),
             )
 
-            // Color swatch selector
+            // Icon picker grid (16 icons)
+            Column {
+                Text(
+                    text = "Icon",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                val activeColor = parseHabitColor(colorHex, MaterialTheme.colorScheme.primary)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    HabitIconCatalog.options.forEach { option ->
+                        val selected = iconKey == option.key
+                        Surface(
+                            onClick = { iconKey = option.key },
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (selected) activeColor.copy(alpha = 0.18f) else MaterialTheme.colorScheme.surfaceVariant,
+                            border = BorderStroke(
+                                width = if (selected) 2.dp else 1.dp,
+                                color = if (selected) activeColor else HabitalThemeTokens.colors.border,
+                            ),
+                            modifier = Modifier
+                                .size(44.dp)
+                                .semantics { contentDescription = "Icon ${option.label}" },
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = option.icon,
+                                    contentDescription = null,
+                                    tint = if (selected) activeColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Expanded 12-color swatch selector
             Column {
                 Text(
                     text = "Color",
@@ -224,10 +289,13 @@ internal fun HabitEditorContent(
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Spacer(modifier = Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ColorSwatches.forEach { (hex, name) ->
-                        val parsed = parseHexColor(hex, MaterialTheme.colorScheme.primary)
-                        val selected = colorHex.equals(hex, ignoreCase = true)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    HabitColorPalette.forEach { swatch ->
+                        val parsed = parseHabitColor(swatch.hex, MaterialTheme.colorScheme.primary)
+                        val selected = colorHex.equals(swatch.hex, ignoreCase = true)
                         Box(
                             modifier = Modifier
                                 .size(36.dp)
@@ -240,8 +308,8 @@ internal fun HabitEditorContent(
                                         Modifier
                                     },
                                 )
-                                .clickable { colorHex = hex }
-                                .semantics { contentDescription = "Color $name" },
+                                .clickable { colorHex = swatch.hex }
+                                .semantics { contentDescription = "Color ${swatch.label}" },
                             contentAlignment = Alignment.Center,
                         ) {
                             if (selected) {
@@ -250,6 +318,130 @@ internal fun HabitEditorContent(
                                     contentDescription = null,
                                     tint = Color.White,
                                     modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Category selector chips with damage multiplier
+            Column {
+                Text(
+                    text = "Category",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    HabitCategory.entries.forEach { cat ->
+                        val multText = formatCategoryMultiplier(cat.damageMultiplier)
+                        FilterChip(
+                            selected = category == cat,
+                            onClick = { category = cat },
+                            label = { Text("${cat.label} $multText") },
+                        )
+                    }
+                }
+            }
+
+            // Habit Kind selector
+            Column {
+                Text(
+                    text = "Tracking type",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    FilterChip(
+                        selected = habitKind == HabitKind.BOOLEAN,
+                        onClick = { habitKind = HabitKind.BOOLEAN },
+                        label = { Text("Yes / No") },
+                    )
+                    FilterChip(
+                        selected = habitKind == HabitKind.NUMERIC,
+                        onClick = { habitKind = HabitKind.NUMERIC },
+                        label = { Text("Numeric") },
+                    )
+                    FilterChip(
+                        selected = habitKind == HabitKind.BAD_HABIT,
+                        onClick = { habitKind = HabitKind.BAD_HABIT },
+                        label = { Text("Bad habit") },
+                    )
+                }
+
+                when (habitKind) {
+                    HabitKind.BOOLEAN -> Unit
+                    HabitKind.NUMERIC -> {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Surface(
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, HabitalThemeTokens.colors.border),
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedTextField(
+                                        value = targetValueText,
+                                        onValueChange = { targetValueText = it },
+                                        label = { Text("Target") },
+                                        placeholder = { Text("8000") },
+                                        singleLine = true,
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    OutlinedTextField(
+                                        value = unitLabel,
+                                        onValueChange = { unitLabel = it },
+                                        label = { Text("Unit") },
+                                        placeholder = { Text("steps") },
+                                        singleLine = true,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                                Text(
+                                    text = "Partial progress deals proportional boss damage up to 1.25x.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                    HabitKind.BAD_HABIT -> {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Surface(
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, HabitalThemeTokens.colors.border),
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                StepperRow(
+                                    label = "Daily clean-streak cap",
+                                    valueText = "$badHabitMaxDamage dmg",
+                                    onDecrement = { if (badHabitMaxDamage > 1) badHabitMaxDamage-- },
+                                    onIncrement = { if (badHabitMaxDamage < 30) badHabitMaxDamage++ },
+                                )
+                                Text(
+                                    text = "Clean days climb from 1 dmg up to this cap. A slip resets the streak to 0.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                         }
@@ -524,6 +716,12 @@ internal fun HabitEditorContent(
                             title = title.trim(),
                             description = description.trim(),
                             categoryColorHex = colorHex,
+                            iconKey = iconKey,
+                            category = category,
+                            habitKind = habitKind,
+                            targetValue = if (habitKind == HabitKind.NUMERIC) parsedTarget ?: 1.0 else 1.0,
+                            unitLabel = if (habitKind == HabitKind.NUMERIC) unitLabel.trim() else "",
+                            badHabitMaxDamage = if (habitKind == HabitKind.BAD_HABIT) badHabitMaxDamage else 10,
                             scheduleType = scheduleType,
                             intervalDays = if (scheduleType == ScheduleType.EVERY_N_DAYS) intervalDays else null,
                             intervalAnchorMode = intervalAnchorMode,
@@ -599,10 +797,11 @@ private fun StepperRow(
     }
 }
 
-internal fun parseHexColor(hex: String, fallback: Color): Color {
-    return runCatching {
-        Color(android.graphics.Color.parseColor(hex))
-    }.getOrDefault(fallback)
+private fun formatCategoryMultiplier(multiplier: Double): String {
+    val formatted = String.format(Locale.US, "%.2f", multiplier)
+        .trimEnd('0')
+        .trimEnd('.')
+    return "${formatted}x"
 }
 
 @Preview(showBackground = true, name = "Habit Editor Light")
@@ -631,13 +830,17 @@ private fun HabitEditorDarkPreview() {
                     id = "h1",
                     title = "Deep focus block",
                     description = "90 minutes with phone away",
-                    categoryColorHex = "#1A7F64",
-                    iconKey = "timer",
+                    categoryColorHex = "#3B82A6",
+                    iconKey = "brain",
                     isArchived = false,
                     createdAtDate = LocalDate.of(2026, 12, 1),
                     reminderHour = 9,
                     reminderMinute = 0,
                     sortOrder = 0,
+                    habitKind = HabitKind.NUMERIC,
+                    category = HabitCategory.STUDY,
+                    targetValue = 90.0,
+                    unitLabel = "min",
                 ),
                 existingRule = ScheduleRule(
                     id = "r1",

@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.habital.app.domain.model.AvatarClass
 import com.habital.app.domain.model.ThemeMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -22,6 +23,9 @@ data class UserPreferencesData(
     val digestHour: Int = 20,
     val digestMinute: Int = 0,
     val activeCampaignId: String? = null,
+    val onboardingCompleted: Boolean = false,
+    val avatarName: String = "Traveler",
+    val avatarClass: AvatarClass = AvatarClass.SCOUT,
 )
 
 class UserPreferences(
@@ -30,12 +34,17 @@ class UserPreferences(
     val preferences: Flow<UserPreferencesData> = context.habitalDataStore.data.map { prefs ->
         val themeName = prefs[KEY_THEME_MODE]
         val themeMode = ThemeMode.entries.firstOrNull { it.name == themeName } ?: ThemeMode.SYSTEM
+        val avatarClassName = prefs[KEY_AVATAR_CLASS]
+        val avatarClass = AvatarClass.entries.firstOrNull { it.name == avatarClassName } ?: AvatarClass.SCOUT
         UserPreferencesData(
             themeMode = themeMode,
             notificationsEnabled = prefs[KEY_NOTIFICATIONS_ENABLED] ?: false,
             digestHour = (prefs[KEY_DIGEST_HOUR] ?: 20).coerceIn(0, 23),
             digestMinute = (prefs[KEY_DIGEST_MINUTE] ?: 0).coerceIn(0, 59),
             activeCampaignId = prefs[KEY_ACTIVE_CAMPAIGN_ID],
+            onboardingCompleted = prefs[KEY_ONBOARDING_COMPLETED] ?: false,
+            avatarName = prefs[KEY_AVATAR_NAME]?.takeIf { it.isNotBlank() } ?: "Traveler",
+            avatarClass = avatarClass,
         )
     }
 
@@ -68,11 +77,33 @@ class UserPreferences(
         }
     }
 
+    suspend fun setOnboardingCompleted(completed: Boolean) {
+        context.habitalDataStore.edit { prefs ->
+            prefs[KEY_ONBOARDING_COMPLETED] = completed
+        }
+    }
+
+    suspend fun setAvatarName(name: String) {
+        val cleaned = name.trim().ifBlank { "Traveler" }
+        context.habitalDataStore.edit { prefs ->
+            prefs[KEY_AVATAR_NAME] = cleaned
+        }
+    }
+
+    suspend fun setAvatarClass(avatarClass: AvatarClass) {
+        context.habitalDataStore.edit { prefs ->
+            prefs[KEY_AVATAR_CLASS] = avatarClass.name
+        }
+    }
+
     companion object {
         private val KEY_THEME_MODE = stringPreferencesKey("theme_mode")
         private val KEY_NOTIFICATIONS_ENABLED = booleanPreferencesKey("notifications_enabled")
         private val KEY_DIGEST_HOUR = intPreferencesKey("digest_hour")
         private val KEY_DIGEST_MINUTE = intPreferencesKey("digest_minute")
         private val KEY_ACTIVE_CAMPAIGN_ID = stringPreferencesKey("active_campaign_id")
+        private val KEY_ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
+        private val KEY_AVATAR_NAME = stringPreferencesKey("avatar_name")
+        private val KEY_AVATAR_CLASS = stringPreferencesKey("avatar_class")
     }
 }

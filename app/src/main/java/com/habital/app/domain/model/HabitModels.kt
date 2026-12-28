@@ -31,6 +31,28 @@ enum class SrhiInstrument {
     SRHI_12
 }
 
+enum class HabitKind {
+    BOOLEAN,
+    NUMERIC,
+    BAD_HABIT
+}
+
+enum class HabitCategory(val label: String, val damageMultiplier: Double) {
+    GENERAL("General", 1.0),
+    HEALTH("Health", 1.10),
+    STUDY("Study", 1.25),
+    EXERCISE("Exercise", 1.25),
+    MINDFULNESS("Mindfulness", 1.10),
+    FINANCE("Finance", 1.15),
+    CREATIVE("Creative", 1.20)
+}
+
+enum class AvatarClass(val label: String, val description: String) {
+    SCOUT("Scout", "Built for steady daily walks and outdoor habits."),
+    SCHOLAR("Scholar", "Focused on study, reading, and deep work."),
+    WARDEN("Warden", "Steady guardian focused on health and self-control.")
+}
+
 data class Habit(
     val id: String,
     val title: String,
@@ -41,7 +63,12 @@ data class Habit(
     val createdAtDate: LocalDate,
     val reminderHour: Int? = null,
     val reminderMinute: Int? = null,
-    val sortOrder: Int = 0
+    val sortOrder: Int = 0,
+    val habitKind: HabitKind = HabitKind.BOOLEAN,
+    val category: HabitCategory = HabitCategory.GENERAL,
+    val targetValue: Double = 1.0,
+    val unitLabel: String = "",
+    val badHabitMaxDamage: Int = 10
 )
 
 data class ScheduleRule(
@@ -68,7 +95,12 @@ data class CompletionEvent(
     val baseDamage: Double,
     val penaltyMultiplier: Double,
     val damageDealt: Int,
-    val missedCountBeforeTap: Int
+    val missedCountBeforeTap: Int,
+    val recordedValue: Double = 1.0,
+    val isRelapse: Boolean = false,
+    val categoryMultiplier: Double = 1.0,
+    val equipmentMultiplier: Double = 1.0,
+    val cleanStreakDay: Int = 0
 )
 
 data class PausePeriod(
@@ -100,7 +132,8 @@ data class CampaignBoss(
     val name: String,
     val archetype: String,
     val introLore: String,
-    val defeatLore: String
+    val defeatLore: String,
+    val enemyProfile: String = ""
 )
 
 data class CampaignDefinition(
@@ -111,7 +144,35 @@ data class CampaignDefinition(
     val startDate: LocalDate,
     val endDate: LocalDate,
     val boss: CampaignBoss,
-    val chapters: List<CampaignChapter>
+    val chapters: List<CampaignChapter>,
+    val worldIntro: String = "",
+    val whyWeJourney: String = ""
+)
+
+data class EquipmentItem(
+    val id: String,
+    val name: String,
+    val slot: String,
+    val description: String,
+    val requiredDays: Int,
+    val damageBonus: Double
+)
+
+data class AchievementItem(
+    val id: String,
+    val title: String,
+    val description: String,
+    val isUnlocked: Boolean,
+    val progressText: String
+)
+
+data class HabitDamageStat(
+    val habitId: String,
+    val title: String,
+    val category: HabitCategory,
+    val colorHex: String,
+    val totalDamage: Int,
+    val eventCount: Int
 )
 
 data class CampaignState(

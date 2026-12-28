@@ -19,10 +19,14 @@ import com.habital.app.domain.campaign.BossHpCalibrator
 import com.habital.app.domain.campaign.CampaignSelector
 import com.habital.app.domain.campaign.DamageCalculator
 import com.habital.app.domain.campaign.DamageResult
+import com.habital.app.domain.campaign.RpgProgression
+import com.habital.app.domain.model.AvatarClass
 import com.habital.app.domain.model.CampaignDefinition
 import com.habital.app.domain.model.CampaignState
 import com.habital.app.domain.model.CompletionEvent
 import com.habital.app.domain.model.Habit
+import com.habital.app.domain.model.HabitCategory
+import com.habital.app.domain.model.HabitKind
 import com.habital.app.domain.model.IntervalAnchorMode
 import com.habital.app.domain.model.PausePeriod
 import com.habital.app.domain.model.QuotaWindowMode
@@ -137,6 +141,11 @@ class HabitRepository(
         quotaWindowMode: QuotaWindowMode? = null,
         reminderHour: Int? = null,
         reminderMinute: Int? = null,
+        habitKind: HabitKind = HabitKind.BOOLEAN,
+        category: HabitCategory = HabitCategory.GENERAL,
+        targetValue: Double = 1.0,
+        unitLabel: String = "",
+        badHabitMaxDamage: Int = 10,
     ): Habit {
         val today = currentLogicalDate()
         val existing = database.habitDao().getAll()
@@ -152,6 +161,11 @@ class HabitRepository(
             reminderHour = reminderHour,
             reminderMinute = reminderMinute,
             sortOrder = (existing.maxOfOrNull { it.sortOrder } ?: -1) + 1,
+            habitKind = habitKind.name,
+            category = category.name,
+            targetValue = targetValue.coerceAtLeast(0.0),
+            unitLabel = unitLabel.trim(),
+            badHabitMaxDamage = badHabitMaxDamage.coerceAtLeast(1),
         )
         val ruleEntity = ScheduleRuleEntity(
             id = UUID.randomUUID().toString(),
@@ -182,6 +196,11 @@ class HabitRepository(
         iconKey: String = "leaf",
         reminderHour: Int? = null,
         reminderMinute: Int? = null,
+        habitKind: HabitKind? = null,
+        category: HabitCategory? = null,
+        targetValue: Double? = null,
+        unitLabel: String? = null,
+        badHabitMaxDamage: Int? = null,
     ) {
         val current = database.habitDao().getById(habitId) ?: return
         database.habitDao().update(
@@ -192,6 +211,11 @@ class HabitRepository(
                 iconKey = iconKey,
                 reminderHour = reminderHour,
                 reminderMinute = reminderMinute,
+                habitKind = habitKind?.name ?: current.habitKind,
+                category = category?.name ?: current.category,
+                targetValue = targetValue?.coerceAtLeast(0.0) ?: current.targetValue,
+                unitLabel = unitLabel?.trim() ?: current.unitLabel,
+                badHabitMaxDamage = badHabitMaxDamage?.coerceAtLeast(1) ?: current.badHabitMaxDamage,
             ),
         )
     }
@@ -234,6 +258,8 @@ class HabitRepository(
     suspend fun completeHabitToday(
         habitId: String,
         targetDate: LocalDate = currentLogicalDate(),
+        recordedValue: Double = 1.0,
+        isRelapse: Boolean = false,
     ): DamageResult? {
         val today = currentLogicalDate()
         if (!ScheduleEvaluator.canToggle(targetDate, today)) {
@@ -245,12 +271,14 @@ class HabitRepository(
             return null
         }
 
+        val habit = database.habitDao().getById(habitId)?.toDomain() ?: return null
+        val allEvents = database.completionEventDao().getAll().map { it.toDomain() }
         val rules = database.scheduleRuleDao().getAll()
             .filter { it.habitId == habitId }
             .map { it.toDomain() }
-        val completionDates = database.completionEventDao().getAll()
-            .filter { it.habitId == habitId }
-            .map { LocalDate.parse(it.logicalDate) }
+        val completionDates = allEvents
+            .filter { it.habitId == habitId && !it.isRelapse }
+            .map { it.logicalDate }
             .toSet()
         val pauses = database.pausePeriodDao().getAll().map { it.toDomain() }
 
@@ -262,9 +290,31 @@ class HabitRepository(
             pauses = pauses,
         )
         val activeRule = dueStatus.activeRule ?: return null
+
+        val distinctActiveDays = allEvents
+            .filter { !it.isRelapse }
+            .map { it.logicalDate }
+            .toSet()
+            .size
+        val equipmentMultiplier = RpgProgression.totalEquipmentMultiplier(distinctActiveDays)
+        val categoryMultiplier = habit.category.damageMultiplier
+        val cleanStreakDay = if (habit.habitKind == HabitKind.BAD_HABIT) {
+            if (isRelapse) 0 else cleanStreakDays(habitId, today.minusDays(1), allEvents) + 1
+        } else {
+            0
+        }
+
         val damage = DamageCalculator.calculate(
             rule = activeRule,
             missedCount = dueStatus.missedCount,
+            category = habit.category,
+            equipmentMultiplier = equipmentMultiplier,
+            habitKind = habit.habitKind,
+            targetValue = habit.targetValue,
+            recordedValue = recordedValue,
+            cleanStreakDay = cleanStreakDay,
+            badHabitMaxDamage = habit.badHabitMaxDamage,
+            isRelapse = isRelapse,
         )
 
         val now = Instant.now()
@@ -282,6 +332,11 @@ class HabitRepository(
             penaltyMultiplier = damage.penaltyMultiplier,
             damageDealt = damage.damageDealt,
             missedCountBeforeTap = dueStatus.missedCount,
+            recordedValue = recordedValue,
+            isRelapse = isRelapse,
+            categoryMultiplier = categoryMultiplier,
+            equipmentMultiplier = equipmentMultiplier,
+            cleanStreakDay = cleanStreakDay,
         )
 
         val campaign = ensureActiveCampaignInitialized(today)
@@ -418,7 +473,7 @@ class HabitRepository(
         return updated.toDomain()
     }
 
-    suspend fun exportBackupJson(appVersion: String = "1.0.0"): String {
+    suspend fun exportBackupJson(appVersion: String = "1.1.0"): String {
         val prefs = userPreferences.preferences.first()
         val payload = backupManager.buildCurrentPayload(
             appVersion = appVersion,
@@ -428,6 +483,9 @@ class HabitRepository(
                 digestHour = prefs.digestHour,
                 digestMinute = prefs.digestMinute,
                 activeCampaignId = prefs.activeCampaignId,
+                onboardingCompleted = prefs.onboardingCompleted,
+                avatarName = prefs.avatarName,
+                avatarClass = prefs.avatarClass.name,
             ),
         )
         return backupManager.encodePayload(payload)
@@ -438,7 +496,7 @@ class HabitRepository(
 
     suspend fun applyMergedImport(
         payload: BackupPayload,
-        appVersion: String = "1.0.0",
+        appVersion: String = "1.1.0",
     ): com.habital.app.data.backup.MergeResult {
         val prefs = userPreferences.preferences.first()
         return backupManager.applyMergedImport(
@@ -450,6 +508,9 @@ class HabitRepository(
                 digestHour = prefs.digestHour,
                 digestMinute = prefs.digestMinute,
                 activeCampaignId = prefs.activeCampaignId,
+                onboardingCompleted = prefs.onboardingCompleted,
+                avatarName = prefs.avatarName,
+                avatarClass = prefs.avatarClass.name,
             ),
         )
     }
@@ -458,11 +519,34 @@ class HabitRepository(
         backupManager.applyValidatedImport(payload)
         payload.preferences?.let { prefs ->
             val mode = ThemeMode.entries.firstOrNull { it.name == prefs.themeMode } ?: ThemeMode.SYSTEM
+            val avatarClass = AvatarClass.entries.firstOrNull { it.name == prefs.avatarClass } ?: AvatarClass.SCOUT
             userPreferences.setThemeMode(mode)
             userPreferences.setNotificationsEnabled(prefs.notificationsEnabled)
             userPreferences.setDigestTime(prefs.digestHour, prefs.digestMinute)
             userPreferences.setActiveCampaignId(prefs.activeCampaignId)
+            userPreferences.setOnboardingCompleted(prefs.onboardingCompleted)
+            userPreferences.setAvatarName(prefs.avatarName)
+            userPreferences.setAvatarClass(avatarClass)
         }
+    }
+
+    fun cleanStreakDays(
+        habitId: String,
+        asOfDate: LocalDate,
+        events: List<CompletionEvent>,
+    ): Int {
+        val byDate = events
+            .filter { it.habitId == habitId }
+            .associateBy { it.logicalDate }
+        var streak = 0
+        var cursor = asOfDate
+        while (true) {
+            val evt = byDate[cursor] ?: break
+            if (evt.isRelapse) break
+            streak += 1
+            cursor = cursor.minusDays(1)
+        }
+        return streak
     }
 
     private fun currentLogicalDate(): LocalDate =
@@ -479,6 +563,11 @@ class HabitRepository(
         reminderHour = reminderHour,
         reminderMinute = reminderMinute,
         sortOrder = sortOrder,
+        habitKind = runCatching { HabitKind.valueOf(habitKind) }.getOrDefault(HabitKind.BOOLEAN),
+        category = runCatching { HabitCategory.valueOf(category) }.getOrDefault(HabitCategory.GENERAL),
+        targetValue = targetValue,
+        unitLabel = unitLabel,
+        badHabitMaxDamage = badHabitMaxDamage,
     )
 
     private fun ScheduleRuleEntity.toDomain(): ScheduleRule = ScheduleRule(
@@ -506,6 +595,11 @@ class HabitRepository(
         penaltyMultiplier = penaltyMultiplier,
         damageDealt = damageDealt,
         missedCountBeforeTap = missedCountBeforeTap,
+        recordedValue = recordedValue,
+        isRelapse = isRelapse,
+        categoryMultiplier = categoryMultiplier,
+        equipmentMultiplier = equipmentMultiplier,
+        cleanStreakDay = cleanStreakDay,
     )
 
     private fun PausePeriodEntity.toDomain(): PausePeriod = PausePeriod(

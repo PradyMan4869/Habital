@@ -1,8 +1,11 @@
 package com.habital.app.domain.campaign
 
+import com.habital.app.domain.model.HabitCategory
+import com.habital.app.domain.model.HabitKind
 import com.habital.app.domain.model.ScheduleRule
 import com.habital.app.domain.model.ScheduleType
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.roundToInt
 
@@ -44,5 +47,52 @@ object DamageCalculator {
             penaltyMultiplier = multiplier,
             damageDealt = dealt
         )
+    }
+
+    fun calculate(
+        rule: ScheduleRule,
+        missedCount: Int,
+        category: HabitCategory = HabitCategory.GENERAL,
+        equipmentMultiplier: Double = 1.0,
+        habitKind: HabitKind = HabitKind.BOOLEAN,
+        targetValue: Double = 1.0,
+        recordedValue: Double = 1.0,
+        cleanStreakDay: Int = 0,
+        badHabitMaxDamage: Int = 10,
+        isRelapse: Boolean = false
+    ): DamageResult {
+        val safeCategoryMultiplier = category.damageMultiplier.coerceAtLeast(0.1)
+        val safeEquipmentMultiplier = equipmentMultiplier.coerceAtLeast(0.1)
+
+        return when (habitKind) {
+            HabitKind.BAD_HABIT -> {
+                if (isRelapse) {
+                    DamageResult(baseDamage = 0.0, penaltyMultiplier = 1.0, damageDealt = 0)
+                } else {
+                    val base = min(badHabitMaxDamage.coerceAtLeast(1), cleanStreakDay.coerceAtLeast(1)).toDouble()
+                    val dealt = max(1, (base * safeCategoryMultiplier * safeEquipmentMultiplier).roundToInt())
+                    DamageResult(baseDamage = base, penaltyMultiplier = 1.0, damageDealt = dealt)
+                }
+            }
+
+            HabitKind.NUMERIC -> {
+                val base = rawDamage(rule)
+                val multiplier = penaltyMultiplier(missedCount)
+                val ratio = if (targetValue > 0.0) (recordedValue / targetValue).coerceIn(0.0, 1.25) else 1.0
+                val dealt = if (ratio <= 0.0) {
+                    0
+                } else {
+                    max(1, (base * multiplier * ratio * safeCategoryMultiplier * safeEquipmentMultiplier).roundToInt())
+                }
+                DamageResult(baseDamage = base, penaltyMultiplier = multiplier, damageDealt = dealt)
+            }
+
+            HabitKind.BOOLEAN -> {
+                val base = rawDamage(rule)
+                val multiplier = penaltyMultiplier(missedCount)
+                val dealt = max(1, (base * multiplier * safeCategoryMultiplier * safeEquipmentMultiplier).roundToInt())
+                DamageResult(baseDamage = base, penaltyMultiplier = multiplier, damageDealt = dealt)
+            }
+        }
     }
 }

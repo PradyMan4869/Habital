@@ -69,6 +69,7 @@ class AnalyticsViewModel(
         )
 
         val timeCurve = AnalyticsEngine.buildTimeOfDayCurve(scopedEvents)
+        val damageByHabit = AnalyticsEngine.buildHabitDamageTotals(scopedHabits, scopedEvents)
 
         AnalyticsUiState(
             habits = activeHabits,
@@ -77,6 +78,7 @@ class AnalyticsViewModel(
             timeOfDayCurve = timeCurve,
             dayOfWeekBreakdown = dayBreakdown,
             totalCompletions = scopedEvents.size,
+            damageByHabit = damageByHabit,
         )
     }
         .flowOn(Dispatchers.Default)

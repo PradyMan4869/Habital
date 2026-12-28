@@ -5,9 +5,12 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.habital.app.data.repository.HabitRepository
 import com.habital.app.domain.campaign.DamageCalculator
+import com.habital.app.domain.campaign.RpgProgression
 import com.habital.app.domain.model.CampaignState
 import com.habital.app.domain.model.CompletionEvent
 import com.habital.app.domain.model.Habit
+import com.habital.app.domain.model.HabitCategory
+import com.habital.app.domain.model.HabitKind
 import com.habital.app.domain.model.IntervalAnchorMode
 import com.habital.app.domain.model.PausePeriod
 import com.habital.app.domain.model.QuotaWindowMode
@@ -23,7 +26,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.Instant
-import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -70,7 +72,12 @@ class TodayViewModel(
                     _feedback.tryEmit(TodayFeedbackMessage(text = "Undid ${habit.title}."))
                 }
             } else {
-                val result = repository.completeHabitToday(habit.id, today)
+                val result = repository.completeHabitToday(
+                    habitId = habit.id,
+                    targetDate = today,
+                    recordedValue = if (habit.habitKind == HabitKind.NUMERIC) habit.targetValue else 1.0,
+                    isRelapse = false,
+                )
                 if (result != null) {
                     _feedback.tryEmit(
                         TodayFeedbackMessage(
@@ -79,6 +86,57 @@ class TodayViewModel(
                         ),
                     )
                 }
+            }
+        }
+    }
+
+    fun completeNumericHabit(habit: TodayHabitUi, recordedValue: Double) {
+        val today = ScheduleEvaluator.logicalDate(Instant.now(), zoneIdProvider())
+        viewModelScope.launch {
+            val result = repository.completeHabitToday(
+                habitId = habit.id,
+                targetDate = today,
+                recordedValue = recordedValue.coerceAtLeast(0.0),
+                isRelapse = false,
+            )
+            if (result != null) {
+                val unitPart = if (habit.unitLabel.isNotBlank()) " ${habit.unitLabel}" else ""
+                val valueStr = if (recordedValue % 1.0 == 0.0) {
+                    recordedValue.toLong().toString()
+                } else {
+                    String.format(Locale.US, "%.1f", recordedValue)
+                }
+                _feedback.tryEmit(
+                    TodayFeedbackMessage(
+                        text = "${habit.title}: $valueStr$unitPart logged. Dealt ${result.damageDealt} damage.",
+                        undoHabitId = habit.id,
+                    ),
+                )
+            }
+        }
+    }
+
+    fun logBadHabit(habit: TodayHabitUi, isRelapse: Boolean) {
+        val today = ScheduleEvaluator.logicalDate(Instant.now(), zoneIdProvider())
+        viewModelScope.launch {
+            val result = repository.completeHabitToday(
+                habitId = habit.id,
+                targetDate = today,
+                recordedValue = if (isRelapse) 0.0 else 1.0,
+                isRelapse = isRelapse,
+            )
+            if (result != null) {
+                val msg = if (isRelapse) {
+                    "${habit.title}: slipped logged. Streak reset to 0."
+                } else {
+                    "${habit.title}: stayed clean. Dealt ${result.damageDealt} damage."
+                }
+                _feedback.tryEmit(
+                    TodayFeedbackMessage(
+                        text = msg,
+                        undoHabitId = habit.id,
+                    ),
+                )
             }
         }
     }
@@ -108,8 +166,16 @@ class TodayViewModel(
                 (pause.endDate == null || !today.isAfter(pause.endDate))
         }
 
+        val distinctActiveDays = events
+            .filter { !it.isRelapse }
+            .map { it.logicalDate }
+            .distinct()
+            .size
+        val equipmentMultiplier = RpgProgression.totalEquipmentMultiplier(distinctActiveDays)
+
         val rulesByHabit = rules.groupBy { it.habitId }
         val completionsByHabit = events
+            .filter { !it.isRelapse }
             .groupBy { it.habitId }
             .mapValues { (_, list) -> list.map { it.logicalDate }.toSet() }
         val todayEventByHabit = events
@@ -134,16 +200,34 @@ class TodayViewModel(
                 )
                 val activeRule = status.activeRule ?: return@forEach
                 val todayEvent = todayEventByHabit[habit.id]
-                val damage = if (todayEvent != null) {
-                    todayEvent.damageDealt
+                val isCompletedOrLoggedToday = todayEvent != null || status.isCompletedToday
+
+                val currentCleanStreak = if (habit.habitKind == HabitKind.BAD_HABIT) {
+                    repository.cleanStreakDays(habit.id, today.minusDays(1), events)
                 } else {
-                    DamageCalculator.calculate(activeRule, status.missedCount).damageDealt
+                    0
                 }
-                val multiplier = if (todayEvent != null) {
-                    todayEvent.penaltyMultiplier
+                val nextCleanStreakDay = if (habit.habitKind == HabitKind.BAD_HABIT) {
+                    currentCleanStreak + 1
                 } else {
-                    DamageCalculator.penaltyMultiplier(status.missedCount)
+                    0
                 }
+
+                val damagePreview = DamageCalculator.calculate(
+                    rule = activeRule,
+                    missedCount = status.missedCount,
+                    category = habit.category,
+                    equipmentMultiplier = equipmentMultiplier,
+                    habitKind = habit.habitKind,
+                    targetValue = habit.targetValue,
+                    recordedValue = if (habit.habitKind == HabitKind.NUMERIC) habit.targetValue else 1.0,
+                    cleanStreakDay = nextCleanStreakDay,
+                    badHabitMaxDamage = habit.badHabitMaxDamage,
+                    isRelapse = false,
+                )
+
+                val damage = todayEvent?.damageDealt ?: damagePreview.damageDealt
+                val multiplier = todayEvent?.penaltyMultiplier ?: damagePreview.penaltyMultiplier
                 val quotaText = if (status.quotaTarget != null && status.quotaProgress != null) {
                     "${status.quotaProgress}/${status.quotaTarget}"
                 } else {
@@ -155,15 +239,26 @@ class TodayViewModel(
                     title = habit.title,
                     scheduleLabel = formatScheduleLabel(activeRule),
                     accentHex = habit.categoryColorHex,
+                    iconKey = habit.iconKey,
+                    category = habit.category,
+                    habitKind = habit.habitKind,
+                    targetValue = habit.targetValue,
+                    unitLabel = habit.unitLabel,
+                    badHabitMaxDamage = habit.badHabitMaxDamage,
+                    cleanStreakDay = todayEvent?.cleanStreakDay ?: nextCleanStreakDay,
                     estimatedDamage = damage,
                     penaltyMultiplier = multiplier,
+                    equipmentMultiplier = equipmentMultiplier,
                     missedCount = status.missedCount,
-                    isCompletedToday = status.isCompletedToday,
+                    isCompletedToday = isCompletedOrLoggedToday,
+                    isRelapseToday = todayEvent?.isRelapse == true,
+                    recordedValueToday = todayEvent?.recordedValue,
                     quotaText = quotaText,
+                    activeRule = activeRule,
                 )
 
                 when {
-                    status.isCompletedToday -> done.add(item)
+                    isCompletedOrLoggedToday -> done.add(item)
                     status.isDue && status.missedCount > 0 -> recovery.add(item)
                     status.isDue -> due.add(item)
                 }

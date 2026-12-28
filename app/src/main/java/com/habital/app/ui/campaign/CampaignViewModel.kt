@@ -3,8 +3,11 @@ package com.habital.app.ui.campaign
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.habital.app.data.preferences.UserPreferencesData
 import com.habital.app.data.repository.HabitRepository
+import com.habital.app.domain.campaign.RpgProgression
 import com.habital.app.domain.model.CampaignState
+import com.habital.app.domain.model.CompletionEvent
 import com.habital.app.domain.model.Habit
 import com.habital.app.domain.model.SrhiResponse
 import com.habital.app.domain.scheduling.ScheduleEvaluator
@@ -28,12 +31,16 @@ class CampaignViewModel(
     val uiState: StateFlow<CampaignUiState> = combine(
         repository.activeCampaignState,
         repository.habits,
+        repository.completionEvents,
         repository.srhiResponses,
-    ) { campaignState, habits, responses ->
+        repository.preferences,
+    ) { campaignState, habits, events, responses, prefs ->
         buildState(
             campaignState = campaignState,
             habits = habits,
+            events = events,
             responses = responses,
+            prefs = prefs,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -44,7 +51,9 @@ class CampaignViewModel(
     private fun buildState(
         campaignState: CampaignState?,
         habits: List<Habit>,
+        events: List<CompletionEvent>,
         responses: List<SrhiResponse>,
+        prefs: UserPreferencesData,
     ): CampaignUiState {
         val today = ScheduleEvaluator.logicalDate(Instant.now(), zoneIdProvider())
         val state = campaignState ?: return CampaignUiState(isLoading = false)
@@ -72,6 +81,32 @@ class CampaignViewModel(
                 isCurrent = ch.order == currentOrder && !state.isCompleted,
             )
         }
+        val chaptersUnlocked = chapterItems.count { it.isUnlocked }
+
+        val distinctActiveDays = events
+            .filter { !it.isRelapse }
+            .map { it.logicalDate }
+            .distinct()
+            .size
+        val equipmentMultiplier = RpgProgression.totalEquipmentMultiplier(distinctActiveDays)
+        val equipmentItems = RpgProgression.equipmentCatalog.map { gear ->
+            EquipmentProgressUi(
+                id = gear.id,
+                name = gear.name,
+                slot = gear.slot,
+                description = gear.description,
+                requiredDays = gear.requiredDays,
+                damageBonusPercent = (gear.damageBonus * 100.0).roundToInt(),
+                isUnlocked = distinctActiveDays >= gear.requiredDays,
+            )
+        }
+        val achievements = RpgProgression.evaluateAchievements(
+            habits = habits,
+            events = events,
+            srhiResponses = responses,
+            activeDays = distinctActiveDays,
+            chaptersUnlocked = chaptersUnlocked,
+        )
 
         val responsesByHabit = responses.groupBy { it.habitId }
         val masteryQueue = habits
@@ -114,12 +149,21 @@ class CampaignViewModel(
             bossName = definition?.boss?.name ?: "Expedition Boss",
             bossArchetype = definition?.boss?.archetype.orEmpty(),
             bossLore = bossLore,
+            worldIntro = definition?.worldIntro.orEmpty(),
+            whyWeJourney = definition?.whyWeJourney.orEmpty(),
+            enemyProfile = definition?.boss?.enemyProfile.orEmpty(),
             hpRemaining = hpRemaining,
             hpMax = state.bossMaxHp,
             damageDealt = state.damageDealtTotal,
             isCompleted = state.isCompleted,
             daysRemaining = daysRemaining,
             endDateLabel = endDateLabel,
+            avatarName = prefs.avatarName,
+            avatarClassLabel = prefs.avatarClass.label,
+            distinctActiveDays = distinctActiveDays,
+            equipmentBonusPercent = ((equipmentMultiplier - 1.0) * 100.0).roundToInt(),
+            equipment = equipmentItems,
+            achievements = achievements,
             chapters = chapterItems,
             masteryQueue = masteryQueue,
             isLoading = false,

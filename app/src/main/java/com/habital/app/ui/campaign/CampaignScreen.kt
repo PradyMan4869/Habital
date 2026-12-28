@@ -25,7 +25,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CalendarToday
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.MenuBook
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material3.Button
@@ -44,6 +47,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.habital.app.domain.model.AchievementItem
 import com.habital.app.domain.model.ThemeMode
 import com.habital.app.ui.theme.HabitalTheme
 import com.habital.app.ui.theme.HabitalThemeTokens
@@ -63,6 +67,16 @@ data class MasteryQueueItemUi(
     val reasonText: String,
 )
 
+data class EquipmentProgressUi(
+    val id: String,
+    val name: String,
+    val slot: String,
+    val description: String,
+    val requiredDays: Int,
+    val damageBonusPercent: Int,
+    val isUnlocked: Boolean,
+)
+
 data class CampaignUiState(
     val campaignId: String = "",
     val title: String = "",
@@ -70,12 +84,21 @@ data class CampaignUiState(
     val bossName: String = "",
     val bossArchetype: String = "",
     val bossLore: String = "",
+    val worldIntro: String = "",
+    val whyWeJourney: String = "",
+    val enemyProfile: String = "",
     val hpRemaining: Int = 0,
     val hpMax: Int = 0,
     val damageDealt: Int = 0,
     val isCompleted: Boolean = false,
     val daysRemaining: Long = 0,
     val endDateLabel: String = "",
+    val avatarName: String = "Traveler",
+    val avatarClassLabel: String = "Scout",
+    val distinctActiveDays: Int = 0,
+    val equipmentBonusPercent: Int = 0,
+    val equipment: List<EquipmentProgressUi> = emptyList(),
+    val achievements: List<AchievementItem> = emptyList(),
     val chapters: List<ChapterTimelineItemUi> = emptyList(),
     val masteryQueue: List<MasteryQueueItemUi> = emptyList(),
     val isLoading: Boolean = false,
@@ -112,12 +135,10 @@ fun CampaignScreen(
                     item(key = "boss_card") {
                         BossCard(uiState = uiState)
                     }
-
                     if (uiState.masteryQueue.isNotEmpty()) {
                         item(key = "mastery_header") {
                             MasteryHeader()
                         }
-
                         items(uiState.masteryQueue, key = { "mc_${it.habitId}" }) { item ->
                             MasteryCheckCard(
                                 item = item,
@@ -125,7 +146,9 @@ fun CampaignScreen(
                             )
                         }
                     }
-
+                    item(key = "traveler_card") {
+                        TravelerEquipmentCard(uiState = uiState)
+                    }
                     if (!uiState.isLoading && uiState.bossName.isBlank()) {
                         item(key = "empty_campaign") {
                             CampaignEmptyCard()
@@ -140,6 +163,11 @@ fun CampaignScreen(
                     contentPadding = PaddingValues(top = 12.dp, bottom = 32.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
+                    if (uiState.worldIntro.isNotBlank() || uiState.whyWeJourney.isNotBlank() || uiState.enemyProfile.isNotBlank()) {
+                        item(key = "dossier_card") {
+                            StoryDossierCard(uiState = uiState)
+                        }
+                    }
                     if (uiState.chapters.isNotEmpty()) {
                         item(key = "chapters_header") {
                             Text(
@@ -148,9 +176,13 @@ fun CampaignScreen(
                                 color = MaterialTheme.colorScheme.onBackground,
                             )
                         }
-
                         items(uiState.chapters, key = { "ch_${it.index}" }) { chapter ->
                             ChapterTimelineCard(chapter = chapter)
+                        }
+                    }
+                    if (uiState.achievements.isNotEmpty()) {
+                        item(key = "achievements_section") {
+                            AchievementsSection(achievements = uiState.achievements)
                         }
                     }
                 }
@@ -171,12 +203,18 @@ fun CampaignScreen(
                     item(key = "boss_card") {
                         BossCard(uiState = uiState)
                     }
-
+                    item(key = "traveler_card") {
+                        TravelerEquipmentCard(uiState = uiState)
+                    }
+                    if (uiState.worldIntro.isNotBlank() || uiState.whyWeJourney.isNotBlank() || uiState.enemyProfile.isNotBlank()) {
+                        item(key = "dossier_card") {
+                            StoryDossierCard(uiState = uiState)
+                        }
+                    }
                     if (uiState.masteryQueue.isNotEmpty()) {
                         item(key = "mastery_header") {
                             MasteryHeader()
                         }
-
                         items(uiState.masteryQueue, key = { "mc_${it.habitId}" }) { item ->
                             MasteryCheckCard(
                                 item = item,
@@ -184,7 +222,6 @@ fun CampaignScreen(
                             )
                         }
                     }
-
                     if (uiState.chapters.isNotEmpty()) {
                         item(key = "chapters_header") {
                             Text(
@@ -193,12 +230,15 @@ fun CampaignScreen(
                                 color = MaterialTheme.colorScheme.onBackground,
                             )
                         }
-
                         items(uiState.chapters, key = { "ch_${it.index}" }) { chapter ->
                             ChapterTimelineCard(chapter = chapter)
                         }
                     }
-
+                    if (uiState.achievements.isNotEmpty()) {
+                        item(key = "achievements_section") {
+                            AchievementsSection(achievements = uiState.achievements)
+                        }
+                    }
                     if (!uiState.isLoading && uiState.bossName.isBlank()) {
                         item(key = "empty_campaign") {
                             CampaignEmptyCard()
@@ -303,19 +343,26 @@ internal fun BossCard(uiState: CampaignUiState) {
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                BossSpriteView(
-                    campaignId = uiState.campaignId,
-                    damageDealtTotal = uiState.damageDealt,
-                    accentColor = if (uiState.isPrologue) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.secondary
-                    },
-                    isDefeated = uiState.isCompleted,
-                    size = 96.dp,
-                )
+                Surface(
+                    modifier = Modifier.size(48.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    color = extended.bossContainer,
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = if (uiState.isCompleted) {
+                                Icons.Rounded.AutoAwesome
+                            } else {
+                                Icons.Rounded.Shield
+                            },
+                            contentDescription = null,
+                            tint = extended.boss,
+                            modifier = Modifier.size(26.dp),
+                        )
+                    }
+                }
 
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
@@ -373,6 +420,321 @@ internal fun BossCard(uiState: CampaignUiState) {
                     color = MaterialTheme.colorScheme.onSurface,
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun TravelerEquipmentCard(uiState: CampaignUiState) {
+    val extended = HabitalThemeTokens.colors
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, extended.border),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Surface(
+                        modifier = Modifier.size(40.dp),
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Rounded.Person,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
+                    }
+                    Column {
+                        Text(
+                            text = uiState.avatarName,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = "${uiState.avatarClassLabel} · ${uiState.distinctActiveDays} active days",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                ) {
+                    Text(
+                        text = "+${uiState.equipmentBonusPercent}% dmg",
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    )
+                }
+            }
+
+            if (uiState.equipment.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    uiState.equipment.forEach { gear ->
+                        val progress = if (gear.requiredDays > 0) {
+                            (uiState.distinctActiveDays.toFloat() / gear.requiredDays.toFloat()).coerceIn(0f, 1f)
+                        } else {
+                            1f
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = gear.name,
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        fontWeight = if (gear.isUnlocked) FontWeight.SemiBold else FontWeight.Normal,
+                                    ),
+                                    color = if (gear.isUnlocked) {
+                                        MaterialTheme.colorScheme.onSurface
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                )
+                                Text(
+                                    text = if (gear.isUnlocked) {
+                                        if (gear.damageBonusPercent > 0) "+${gear.damageBonusPercent}%" else "Equipped"
+                                    } else {
+                                        "${uiState.distinctActiveDays} / ${gear.requiredDays} days"
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (gear.isUnlocked) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                )
+                            }
+                            if (!gear.isUnlocked && gear.requiredDays > 0) {
+                                LinearProgressIndicator(
+                                    progress = { progress },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(5.dp)
+                                        .clip(RoundedCornerShape(4.dp)),
+                                    color = MaterialTheme.colorScheme.secondary,
+                                    trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                                    strokeCap = StrokeCap.Round,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StoryDossierCard(uiState: CampaignUiState) {
+    val extended = HabitalThemeTokens.colors
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, extended.border),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.MenuBook,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(18.dp),
+                )
+                Text(
+                    text = "Story & Enemy Dossier",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+
+            if (uiState.worldIntro.isNotBlank()) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "The world",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    Text(
+                        text = uiState.worldIntro,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+
+            if (uiState.whyWeJourney.isNotBlank()) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "Why you travel",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.secondary,
+                    )
+                    Text(
+                        text = uiState.whyWeJourney,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+
+            if (uiState.enemyProfile.isNotBlank()) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "Enemy profile",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = extended.boss,
+                    )
+                    Text(
+                        text = uiState.enemyProfile,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AchievementsSection(achievements: List<AchievementItem>) {
+    val unlockedCount = achievements.count { it.isUnlocked }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.EmojiEvents,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.secondary,
+                    modifier = Modifier.size(20.dp),
+                )
+                Text(
+                    text = "Achievements",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+            }
+            Text(
+                text = "$unlockedCount / ${achievements.size}",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
+        achievements.chunked(2).forEach { rowItems ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                rowItems.forEach { achievement ->
+                    AchievementCard(
+                        item = achievement,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                if (rowItems.size == 1) {
+                    Spacer(modifier = Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AchievementCard(
+    item: AchievementItem,
+    modifier: Modifier = Modifier,
+) {
+    val extended = HabitalThemeTokens.colors
+    Card(
+        modifier = modifier,
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(
+            containerColor = if (item.isUnlocked) {
+                MaterialTheme.colorScheme.surface
+            } else {
+                MaterialTheme.colorScheme.surfaceContainerLow
+            },
+        ),
+        border = BorderStroke(
+            1.dp,
+            if (item.isUnlocked) MaterialTheme.colorScheme.secondary.copy(alpha = 0.55f) else extended.border,
+        ),
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    imageVector = if (item.isUnlocked) Icons.Rounded.CheckCircle else Icons.Rounded.Lock,
+                    contentDescription = null,
+                    tint = if (item.isUnlocked) {
+                        MaterialTheme.colorScheme.secondary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    modifier = Modifier.size(16.dp),
+                )
+                Text(
+                    text = item.progressText,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Text(
+                text = item.title,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = item.description,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
@@ -560,12 +922,29 @@ private val previewCampaignState = CampaignUiState(
     bossName = "Rime Warden",
     bossArchetype = "Winter Sentinel",
     bossLore = "Cold winds hit the outer gate. Hold steady through December and clear the pass before the new year.",
+    worldIntro = "The northern pass freezes every winter. Travellers rely on small watch fires to cross safely.",
+    whyWeJourney = "Build steady habits before the new year. Each completed habit pushes the frost back.",
+    enemyProfile = "An ancient ice sentry guarding the gate. Steady daily effort weakens its shield.",
     hpRemaining = 210,
     hpMax = 340,
     damageDealt = 130,
     isCompleted = false,
     daysRemaining = 4,
     endDateLabel = "Dec 31",
+    avatarName = "Rowan",
+    avatarClassLabel = "Scout",
+    distinctActiveDays = 12,
+    equipmentBonusPercent = 5,
+    equipment = listOf(
+        EquipmentProgressUi("lantern", "Lantern of First Steps", "Hand", "Starter light.", 0, 0, true),
+        EquipmentProgressUi("boots", "Scout's Boots", "Feet", "Steady pace.", 7, 5, true),
+        EquipmentProgressUi("journal", "Ironbound Journal", "Pack", "Recorded path.", 21, 8, false),
+    ),
+    achievements = listOf(
+        AchievementItem("a1", "First Step", "Finish 1 habit check-in.", true, "1/1"),
+        AchievementItem("a2", "Week Walker", "Log habits on 7 days.", true, "7/7"),
+        AchievementItem("a3", "Iron Will", "Reach 21 active days.", false, "12/21"),
+    ),
     masteryQueue = listOf(
         MasteryQueueItemUi(
             habitId = "h1",

@@ -16,6 +16,8 @@ private data class CampaignPackDto(
     val isPrologue: Boolean,
     val startDate: String,
     val endDate: String,
+    val worldIntro: String = "",
+    val whyWeJourney: String = "",
     val boss: CampaignBossDto,
     val chapters: List<CampaignChapterDto>,
 )
@@ -24,6 +26,7 @@ private data class CampaignPackDto(
 private data class CampaignBossDto(
     val name: String,
     val archetype: String,
+    val enemyProfile: String = "",
     val introLore: String,
     val defeatLore: String,
 )
@@ -89,6 +92,7 @@ class AssetCampaignRepository(
                     archetype = dto.boss.archetype,
                     introLore = dto.boss.introLore,
                     defeatLore = dto.boss.defeatLore,
+                    enemyProfile = dto.boss.enemyProfile,
                 ),
                 chapters = dto.chapters
                     .sortedBy { it.order }
@@ -102,6 +106,8 @@ class AssetCampaignRepository(
                             loreText = ch.loreText,
                         )
                     },
+                worldIntro = dto.worldIntro,
+                whyWeJourney = dto.whyWeJourney,
             )
         }
     }

@@ -17,6 +17,11 @@ data class HabitEntity(
     val reminderHour: Int?,
     val reminderMinute: Int?,
     val sortOrder: Int,
+    val habitKind: String = "BOOLEAN",
+    val category: String = "GENERAL",
+    val targetValue: Double = 1.0,
+    val unitLabel: String = "",
+    val badHabitMaxDamage: Int = 10,
 )
 
 @Entity(
@@ -83,6 +88,11 @@ data class CompletionEventEntity(
     val penaltyMultiplier: Double,
     val damageDealt: Int,
     val missedCountBeforeTap: Int,
+    val recordedValue: Double = 1.0,
+    val isRelapse: Boolean = false,
+    val categoryMultiplier: Double = 1.0,
+    val equipmentMultiplier: Double = 1.0,
+    val cleanStreakDay: Int = 0,
 )
 
 @Entity(

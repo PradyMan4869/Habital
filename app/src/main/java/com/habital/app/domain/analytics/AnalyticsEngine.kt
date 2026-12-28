@@ -2,6 +2,7 @@ package com.habital.app.domain.analytics
 
 import com.habital.app.domain.model.CompletionEvent
 import com.habital.app.domain.model.Habit
+import com.habital.app.domain.model.HabitDamageStat
 import com.habital.app.domain.model.PausePeriod
 import com.habital.app.domain.model.ScheduleRule
 import com.habital.app.domain.scheduling.ScheduleEvaluator
@@ -223,5 +224,25 @@ object AnalyticsEngine {
             strongestDay = strongest,
             weakestDay = weakest
         )
+    }
+
+    fun buildHabitDamageTotals(
+        habits: List<Habit>,
+        events: List<CompletionEvent>
+    ): List<HabitDamageStat> {
+        val eventsByHabit = events.groupBy { it.habitId }
+        return habits
+            .map { habit ->
+                val habitEvents = eventsByHabit[habit.id].orEmpty()
+                HabitDamageStat(
+                    habitId = habit.id,
+                    title = habit.title,
+                    category = habit.category,
+                    colorHex = habit.categoryColorHex,
+                    totalDamage = habitEvents.sumOf { it.damageDealt },
+                    eventCount = habitEvents.size
+                )
+            }
+            .sortedWith(compareByDescending<HabitDamageStat> { it.totalDamage }.thenBy { it.title })
     }
 }

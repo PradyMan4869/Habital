@@ -96,6 +96,7 @@ fun SettingsBackupScreen(
     onValidateImportJson: (String) -> BackupValidationResult,
     onApplyImport: suspend (BackupPayload) -> Unit,
     onApplyMergeImport: (suspend (BackupPayload) -> MergeResult)? = null,
+    onReplayOnboarding: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -356,6 +357,22 @@ fun SettingsBackupScreen(
                         checked = state.isGlobalPaused,
                         onCheckedChange = onGlobalPauseToggle,
                     )
+                }
+            }
+
+            // Traveler & Story card
+            SettingsSectionCard(title = "Traveler and story") {
+                Text(
+                    text = "Update your traveler name or class, or replay the intro.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                OutlinedButton(
+                    onClick = onReplayOnboarding,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("Edit Avatar / Replay Intro")
                 }
             }
 

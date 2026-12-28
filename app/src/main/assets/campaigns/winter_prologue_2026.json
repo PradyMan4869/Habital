@@ -5,9 +5,12 @@
   "isPrologue": true,
   "startDate": "2026-12-21",
   "endDate": "2026-12-31",
+  "worldIntro": "Frostgate stands at the north edge of the Iron Valley. Traders, runners, and watchers rely on its narrow stone pass all year.",
+  "whyWeJourney": "Early storms shut the gate before New Year. You hold the wall for eleven days so the crossing to Ashpeak opens on January 1.",
   "boss": {
     "name": "Rime Warden",
     "archetype": "Frost Construct",
+    "enemyProfile": "Formed from packed ice and broken iron, the Rime Warden moves slowly and refuses to melt on its own. Steady daily effort cracks its joints bit by bit.",
     "introLore": "Snow closes the mountain pass. The Rime Warden blocks the north gate until the new year. Hold your post each day to crack its frozen shell.",
     "defeatLore": "The Rime Warden splits open and melts into the stones. Frostgate stands clear. The road to Ashpeak opens on January 1."
   },

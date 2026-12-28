@@ -2,7 +2,6 @@ package com.habital.app.ui.today
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -24,41 +23,54 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.PauseCircleOutline
 import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.habital.app.R
+import com.habital.app.domain.campaign.DamageCalculator
+import com.habital.app.domain.model.HabitCategory
+import com.habital.app.domain.model.HabitKind
+import com.habital.app.domain.model.ScheduleRule
 import com.habital.app.domain.model.ThemeMode
+import com.habital.app.ui.theme.HabitIconCatalog
 import com.habital.app.ui.theme.HabitalTheme
 import com.habital.app.ui.theme.HabitalThemeTokens
+import com.habital.app.ui.theme.parseHabitColor
 import java.util.Locale
 
 data class TodayCampaignBannerUi(
@@ -75,11 +87,22 @@ data class TodayHabitUi(
     val title: String,
     val scheduleLabel: String,
     val accentHex: String,
+    val iconKey: String = "leaf",
+    val category: HabitCategory = HabitCategory.GENERAL,
+    val habitKind: HabitKind = HabitKind.BOOLEAN,
+    val targetValue: Double = 1.0,
+    val unitLabel: String = "",
+    val badHabitMaxDamage: Int = 10,
+    val cleanStreakDay: Int = 0,
     val estimatedDamage: Int,
     val penaltyMultiplier: Double,
+    val equipmentMultiplier: Double = 1.0,
     val missedCount: Int,
     val isCompletedToday: Boolean,
+    val isRelapseToday: Boolean = false,
+    val recordedValueToday: Double? = null,
     val quotaText: String? = null,
+    val activeRule: ScheduleRule? = null,
 )
 
 data class TodayUiState(
@@ -103,10 +126,21 @@ fun TodayScreen(
     onOpenCampaign: () -> Unit,
     onAddHabit: () -> Unit,
     modifier: Modifier = Modifier,
+    onCompleteNumericHabit: ((TodayHabitUi, Double) -> Unit)? = null,
+    onLogBadHabit: ((TodayHabitUi, Boolean) -> Unit)? = null,
     rightPane: (@Composable () -> Unit)? = null,
 ) {
     val dueTotal = uiState.recoveryHabits.size + uiState.dueHabits.size + uiState.completedHabits.size
     val doneCount = uiState.completedHabits.size
+    var numericDialogHabit by remember { mutableStateOf<TodayHabitUi?>(null) }
+
+    val handleToggle: (TodayHabitUi) -> Unit = { habit ->
+        if (!habit.isCompletedToday && habit.habitKind == HabitKind.NUMERIC && onCompleteNumericHabit != null) {
+            numericDialogHabit = habit
+        } else {
+            onToggleHabit(habit)
+        }
+    }
 
     BoxWithConstraints(
         modifier = modifier
@@ -176,7 +210,8 @@ fun TodayScreen(
                         items(uiState.recoveryHabits, key = { "rec_${it.id}" }) { habit ->
                             TodayHabitRow(
                                 habit = habit,
-                                onToggle = { onToggleHabit(habit) },
+                                onToggle = { handleToggle(habit) },
+                                onLogBadHabit = onLogBadHabit?.let { cb -> { relapse -> cb(habit, relapse) } },
                                 onOpenDetail = { onOpenHabitDetail(habit.id) },
                             )
                         }
@@ -193,7 +228,8 @@ fun TodayScreen(
                         items(uiState.dueHabits, key = { "due_${it.id}" }) { habit ->
                             TodayHabitRow(
                                 habit = habit,
-                                onToggle = { onToggleHabit(habit) },
+                                onToggle = { handleToggle(habit) },
+                                onLogBadHabit = onLogBadHabit?.let { cb -> { relapse -> cb(habit, relapse) } },
                                 onOpenDetail = { onOpenHabitDetail(habit.id) },
                             )
                         }
@@ -210,7 +246,8 @@ fun TodayScreen(
                         items(uiState.completedHabits, key = { "done_${it.id}" }) { habit ->
                             TodayHabitRow(
                                 habit = habit,
-                                onToggle = { onToggleHabit(habit) },
+                                onToggle = { handleToggle(habit) },
+                                onLogBadHabit = onLogBadHabit?.let { cb -> { relapse -> cb(habit, relapse) } },
                                 onOpenDetail = { onOpenHabitDetail(habit.id) },
                             )
                         }
@@ -256,6 +293,103 @@ fun TodayScreen(
             }
         }
     }
+
+    val dialogHabit = numericDialogHabit
+    if (dialogHabit != null && onCompleteNumericHabit != null) {
+        NumericEntryDialog(
+            habit = dialogHabit,
+            onDismiss = { numericDialogHabit = null },
+            onSave = { value ->
+                numericDialogHabit = null
+                onCompleteNumericHabit(dialogHabit, value)
+            },
+        )
+    }
+}
+
+@Composable
+private fun NumericEntryDialog(
+    habit: TodayHabitUi,
+    onDismiss: () -> Unit,
+    onSave: (Double) -> Unit,
+) {
+    val defaultText = if (habit.targetValue % 1.0 == 0.0) {
+        habit.targetValue.toLong().toString()
+    } else {
+        habit.targetValue.toString()
+    }
+    var rawValue by remember(habit.id) { mutableStateOf(defaultText) }
+    val parsedValue = rawValue.toDoubleOrNull()?.coerceAtLeast(0.0)
+    val previewDamage = if (parsedValue != null && habit.activeRule != null) {
+        DamageCalculator.calculate(
+            rule = habit.activeRule,
+            missedCount = habit.missedCount,
+            category = habit.category,
+            equipmentMultiplier = habit.equipmentMultiplier,
+            habitKind = HabitKind.NUMERIC,
+            targetValue = habit.targetValue,
+            recordedValue = parsedValue,
+        ).damageDealt
+    } else if (parsedValue != null && habit.targetValue > 0.0) {
+        val ratio = (parsedValue / habit.targetValue).coerceIn(0.0, 1.25)
+        (habit.estimatedDamage * ratio).toInt()
+    } else {
+        null
+    }
+
+    val unitHint = if (habit.unitLabel.isNotBlank()) " (${habit.unitLabel})" else ""
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Log ${habit.title}") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "Target: $defaultText$unitHint",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedTextField(
+                    value = rawValue,
+                    onValueChange = { input ->
+                        if (input.isEmpty() || input.matches(Regex("^\\d*\\.?\\d*$"))) {
+                            rawValue = input
+                        }
+                    },
+                    label = { Text("Logged value$unitHint") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (previewDamage != null) {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                    ) {
+                        Text(
+                            text = "Damage preview: $previewDamage dmg",
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { parsedValue?.let(onSave) },
+                enabled = parsedValue != null,
+            ) {
+                Text("Save")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        },
+    )
 }
 
 @Composable
@@ -293,13 +427,11 @@ private fun CompactCampaignBanner(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.weight(1f),
                 ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.habital_emblem),
+                    Icon(
+                        imageVector = Icons.Rounded.Shield,
                         contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .size(30.dp)
-                            .clip(RoundedCornerShape(8.dp)),
+                        tint = extended.boss,
+                        modifier = Modifier.size(18.dp),
                     )
                     Text(
                         text = banner.chapterTitle,
@@ -394,18 +526,23 @@ private fun SectionHeader(
 private fun TodayHabitRow(
     habit: TodayHabitUi,
     onToggle: () -> Unit,
+    onLogBadHabit: ((isRelapse: Boolean) -> Unit)?,
     onOpenDetail: () -> Unit,
 ) {
     val extended = HabitalThemeTokens.colors
-    val dotColor = parseHexColor(habit.accentHex, MaterialTheme.colorScheme.primary)
+    val dotColor = parseHabitColor(habit.accentHex, MaterialTheme.colorScheme.primary)
     val checkBg by animateColorAsState(
-        targetValue = if (habit.isCompletedToday) MaterialTheme.colorScheme.primary else Color.Transparent,
+        targetValue = when {
+            habit.isCompletedToday && habit.isRelapseToday -> extended.boss
+            habit.isCompletedToday -> MaterialTheme.colorScheme.primary
+            else -> Color.Transparent
+        },
         label = "checkBg",
     )
-    val borderColor = if (habit.isCompletedToday) {
-        MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
-    } else {
-        extended.border
+    val borderColor = when {
+        habit.isCompletedToday && habit.isRelapseToday -> extended.boss.copy(alpha = 0.45f)
+        habit.isCompletedToday -> MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
+        else -> extended.border
     }
 
     Card(
@@ -422,106 +559,199 @@ private fun TodayHabitRow(
         ),
         border = BorderStroke(1.dp, borderColor),
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .padding(horizontal = 12.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            // Generous 48dp touch target for one-tap check-in
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(CircleShape)
-                    .clickable(
-                        role = Role.Checkbox,
-                        onClick = onToggle,
-                    )
-                    .semantics {
-                        contentDescription = if (habit.isCompletedToday) {
-                            "Undo ${habit.title}"
-                        } else {
-                            "Complete ${habit.title}"
-                        }
-                    },
-                contentAlignment = Alignment.Center,
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Surface(
-                    modifier = Modifier.size(28.dp),
-                    shape = CircleShape,
-                    color = checkBg,
-                    border = BorderStroke(
-                        width = 2.dp,
-                        color = if (habit.isCompletedToday) MaterialTheme.colorScheme.primary else dotColor,
-                    ),
+                // Generous 48dp touch target for one-tap check-in / icon badge
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .clickable(
+                            role = Role.Checkbox,
+                            onClick = onToggle,
+                        )
+                        .semantics {
+                            contentDescription = if (habit.isCompletedToday) {
+                                "Undo ${habit.title}"
+                            } else {
+                                "Complete ${habit.title}"
+                            }
+                        },
+                    contentAlignment = Alignment.Center,
                 ) {
-                    if (habit.isCompletedToday) {
+                    Surface(
+                        modifier = Modifier.size(34.dp),
+                        shape = CircleShape,
+                        color = if (habit.isCompletedToday) checkBg else dotColor.copy(alpha = 0.14f),
+                        border = BorderStroke(
+                            width = 1.5.dp,
+                            color = when {
+                                habit.isCompletedToday && habit.isRelapseToday -> extended.boss
+                                habit.isCompletedToday -> MaterialTheme.colorScheme.primary
+                                else -> dotColor
+                            },
+                        ),
+                    ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                imageVector = Icons.Rounded.Check,
+                                imageVector = when {
+                                    habit.isCompletedToday && habit.isRelapseToday -> Icons.Rounded.Close
+                                    habit.isCompletedToday -> Icons.Rounded.Check
+                                    else -> HabitIconCatalog.iconFor(habit.iconKey)
+                                },
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimary,
+                                tint = when {
+                                    habit.isCompletedToday -> Color.White
+                                    else -> dotColor
+                                },
                                 modifier = Modifier.size(18.dp),
                             )
                         }
                     }
                 }
-            }
 
-            Spacer(modifier = Modifier.width(6.dp))
+                Spacer(modifier = Modifier.width(6.dp))
 
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Text(
-                    text = habit.title,
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        textDecoration = if (habit.isCompletedToday) TextDecoration.LineThrough else TextDecoration.None,
-                    ),
-                    color = if (habit.isCompletedToday) {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    } else {
-                        MaterialTheme.colorScheme.onSurface
-                    },
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Text(
-                        text = habit.scheduleLabel,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        text = habit.title,
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            textDecoration = if (habit.isCompletedToday) TextDecoration.LineThrough else TextDecoration.None,
+                        ),
+                        color = if (habit.isCompletedToday) {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
-                    if (habit.quotaText != null) {
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
                         Text(
-                            text = habit.quotaText,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary,
+                            text = habitSubtitle(habit),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
+                        if (habit.category != HabitCategory.GENERAL) {
+                            CategoryBadge(category = habit.category)
+                        }
+                        if (habit.quotaText != null) {
+                            Text(
+                                text = habit.quotaText,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                Column(
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    DamageBadge(
+                        damage = habit.estimatedDamage,
+                        completed = habit.isCompletedToday,
+                        isRelapse = habit.isRelapseToday,
+                    )
+                    if (!habit.isCompletedToday &&
+                        habit.habitKind != HabitKind.BAD_HABIT &&
+                        habit.missedCount > 0 &&
+                        habit.penaltyMultiplier < 0.99
+                    ) {
+                        PenaltyBadge(multiplier = habit.penaltyMultiplier)
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.width(8.dp))
-
-            Column(
-                horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                DamageBadge(
-                    damage = habit.estimatedDamage,
-                    completed = habit.isCompletedToday,
-                )
-                if (!habit.isCompletedToday && habit.missedCount > 0 && habit.penaltyMultiplier < 0.99) {
-                    PenaltyBadge(multiplier = habit.penaltyMultiplier)
+            if (!habit.isCompletedToday && habit.habitKind == HabitKind.BAD_HABIT && onLogBadHabit != null) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 54.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Button(
+                        onClick = { onLogBadHabit(false) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(38.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                    ) {
+                        Text("Clean (+${habit.estimatedDamage})", style = MaterialTheme.typography.labelMedium)
+                    }
+                    OutlinedButton(
+                        onClick = { onLogBadHabit(true) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(38.dp),
+                        border = BorderStroke(1.dp, extended.boss),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                    ) {
+                        Text(
+                            text = "Slipped (0)",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = extended.boss,
+                        )
+                    }
                 }
             }
         }
+    }
+}
+
+private fun habitSubtitle(habit: TodayHabitUi): String {
+    return when {
+        habit.isCompletedToday && habit.isRelapseToday -> "Slipped today · streak reset"
+        habit.isCompletedToday && habit.habitKind == HabitKind.NUMERIC && habit.recordedValueToday != null -> {
+            val v = habit.recordedValueToday
+            val vStr = if (v % 1.0 == 0.0) v.toLong().toString() else String.format(Locale.US, "%.1f", v)
+            val unit = if (habit.unitLabel.isNotBlank()) " ${habit.unitLabel}" else ""
+            "Logged $vStr$unit"
+        }
+        habit.habitKind == HabitKind.BAD_HABIT -> "Clean day ${habit.cleanStreakDay.coerceAtLeast(1)} · cap ${habit.badHabitMaxDamage}"
+        habit.habitKind == HabitKind.NUMERIC -> {
+            val t = habit.targetValue
+            val tStr = if (t % 1.0 == 0.0) t.toLong().toString() else String.format(Locale.US, "%.1f", t)
+            val unit = if (habit.unitLabel.isNotBlank()) " ${habit.unitLabel}" else ""
+            "Goal $tStr$unit · ${habit.scheduleLabel}"
+        }
+        else -> habit.scheduleLabel
+    }
+}
+
+@Composable
+private fun CategoryBadge(category: HabitCategory) {
+    val multText = String.format(Locale.US, "%.2fx", category.damageMultiplier)
+    Surface(
+        shape = RoundedCornerShape(6.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+    ) {
+        Text(
+            text = "${category.label} · $multText",
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -529,16 +759,18 @@ private fun TodayHabitRow(
 private fun DamageBadge(
     damage: Int,
     completed: Boolean,
+    isRelapse: Boolean = false,
 ) {
-    val bg = if (completed) {
-        MaterialTheme.colorScheme.primaryContainer
-    } else {
-        MaterialTheme.colorScheme.secondaryContainer
+    val extended = HabitalThemeTokens.colors
+    val bg = when {
+        completed && isRelapse -> extended.bossContainer
+        completed -> MaterialTheme.colorScheme.primaryContainer
+        else -> MaterialTheme.colorScheme.secondaryContainer
     }
-    val fg = if (completed) {
-        MaterialTheme.colorScheme.onPrimaryContainer
-    } else {
-        MaterialTheme.colorScheme.onSecondaryContainer
+    val fg = when {
+        completed && isRelapse -> extended.onBossContainer
+        completed -> MaterialTheme.colorScheme.onPrimaryContainer
+        else -> MaterialTheme.colorScheme.onSecondaryContainer
     }
 
     Surface(
@@ -557,7 +789,11 @@ private fun DamageBadge(
                 modifier = Modifier.size(13.dp),
             )
             Text(
-                text = if (completed) "-$damage" else "$damage dmg",
+                text = when {
+                    completed && isRelapse -> "0 dmg"
+                    completed -> "-$damage"
+                    else -> "$damage dmg"
+                },
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                 color = fg,
             )
@@ -625,14 +861,6 @@ private fun TodayEmptyState(onAddHabit: () -> Unit) {
     }
 }
 
-internal fun parseHexColor(hex: String, fallback: Color): Color {
-    return try {
-        Color(android.graphics.Color.parseColor(hex))
-    } catch (_: IllegalArgumentException) {
-        fallback
-    }
-}
-
 private val previewTodayState = TodayUiState(
     dateLabel = "Sunday, Dec 27",
     campaignBanner = TodayCampaignBannerUi(
@@ -649,6 +877,8 @@ private val previewTodayState = TodayUiState(
             title = "Morning walk",
             scheduleLabel = "Daily",
             accentHex = "#1A7F64",
+            iconKey = "walk",
+            category = HabitCategory.HEALTH,
             estimatedDamage = 9,
             penaltyMultiplier = 0.85,
             missedCount = 1,
@@ -658,24 +888,33 @@ private val previewTodayState = TodayUiState(
     dueHabits = listOf(
         TodayHabitUi(
             id = "h2",
-            title = "Clean desk",
-            scheduleLabel = "Every 5 days",
-            accentHex = "#C87D1A",
-            estimatedDamage = 33,
+            title = "Daily steps",
+            scheduleLabel = "Daily",
+            accentHex = "#3B82A6",
+            iconKey = "fitness",
+            category = HabitCategory.EXERCISE,
+            habitKind = HabitKind.NUMERIC,
+            targetValue = 8000.0,
+            unitLabel = "steps",
+            estimatedDamage = 13,
             penaltyMultiplier = 1.0,
             missedCount = 0,
             isCompletedToday = false,
         ),
         TodayHabitUi(
             id = "h3",
-            title = "Strength training",
-            scheduleLabel = "3 times a week",
-            accentHex = "#4C6EF5",
-            estimatedDamage = 19,
+            title = "No late sugar",
+            scheduleLabel = "Daily",
+            accentHex = "#C94B43",
+            iconKey = "shield",
+            category = HabitCategory.HEALTH,
+            habitKind = HabitKind.BAD_HABIT,
+            cleanStreakDay = 4,
+            badHabitMaxDamage = 10,
+            estimatedDamage = 4,
             penaltyMultiplier = 1.0,
             missedCount = 0,
             isCompletedToday = false,
-            quotaText = "1/3 this week",
         ),
     ),
     completedHabits = listOf(
@@ -683,8 +922,10 @@ private val previewTodayState = TodayUiState(
             id = "h4",
             title = "Read 20 pages",
             scheduleLabel = "Daily",
-            accentHex = "#1A7F64",
-            estimatedDamage = 10,
+            accentHex = "#7B5EA7",
+            iconKey = "book",
+            category = HabitCategory.STUDY,
+            estimatedDamage = 13,
             penaltyMultiplier = 1.0,
             missedCount = 0,
             isCompletedToday = true,
@@ -702,6 +943,8 @@ private fun TodayScreenLightPreview() {
             onOpenHabitDetail = {},
             onOpenCampaign = {},
             onAddHabit = {},
+            onCompleteNumericHabit = { _, _ -> },
+            onLogBadHabit = { _, _ -> },
         )
     }
 }
@@ -716,6 +959,8 @@ private fun TodayScreenDarkPreview() {
             onOpenHabitDetail = {},
             onOpenCampaign = {},
             onAddHabit = {},
+            onCompleteNumericHabit = { _, _ -> },
+            onLogBadHabit = { _, _ -> },
         )
     }
 }
@@ -730,6 +975,8 @@ private fun TodayScreenTabletPreview() {
             onOpenHabitDetail = {},
             onOpenCampaign = {},
             onAddHabit = {},
+            onCompleteNumericHabit = { _, _ -> },
+            onLogBadHabit = { _, _ -> },
         )
     }
 }
