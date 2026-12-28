@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Brass lantern handle -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M46,31 C46,24 62,24 62,31"
+        android:strokeWidth="3.2"
+        android:strokeColor="#F0B357"
+        android:strokeLineCap="round" />
+    <!-- Lantern top cap -->
+    <path
+        android:fillColor="#F0B357"
+        android:pathData="M40,34 L68,34 L64,41 L44,41 Z" />
+    <path
+        android:fillColor="#D9942E"
+        android:pathData="M48,30 L60,30 L62,34 L46,34 Z" />
+    <!-- Lantern warm glass chamber -->
+    <path
+        android:fillColor="#FFF8E7"
+        android:pathData="M42,41 L66,41 L69,68 L39,68 Z" />
+    <!-- Side brass struts -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M42,41 L39,68 M66,41 L69,68 M54,41 L54,68"
+        android:strokeWidth="2.4"
+        android:strokeColor="#C87D1A" />
+    <!-- Amber flame core -->
+    <path
+        android:fillColor="#F0B357"
+        android:pathData="M54,46 C59,53 60,59 54,63 C48,59 49,53 54,46 Z" />
+    <path
+        android:fillColor="#C94B43"
+        android:pathData="M54,53 C56.5,56.5 57,60 54,62 C51,60 51.5,56.5 54,53 Z" />
+    <!-- Small emerald leaf sprout accent -->
+    <path
+        android:fillColor="#4AC6A4"
+        android:pathData="M54,62 C58,58 63,56 65,52 C61,51 56,53 54,59 Z" />
+    <!-- Lantern base -->
+    <path
+        android:fillColor="#D9942E"
+        android:pathData="M36,68 L72,68 L69,75 L39,75 Z" />
+    <path
+        android:fillColor="#F0B357"
+        android:pathData="M42,75 L66,75 L64,79 L44,79 Z" />
+</vector>

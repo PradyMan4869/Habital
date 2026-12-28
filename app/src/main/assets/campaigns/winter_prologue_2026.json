@@ -1,0 +1,40 @@
+{
+  "campaignId": "winter_prologue_2026",
+  "title": "The Frostgate Watch",
+  "accentHex": "#1A7F64",
+  "isPrologue": true,
+  "startDate": "2026-12-21",
+  "endDate": "2026-12-31",
+  "boss": {
+    "name": "Rime Warden",
+    "archetype": "Frost Construct",
+    "introLore": "Snow closes the mountain pass. The Rime Warden blocks the north gate until the new year. Hold your post each day to crack its frozen shell.",
+    "defeatLore": "The Rime Warden splits open and melts into the stones. Frostgate stands clear. The road to Ashpeak opens on January 1."
+  },
+  "chapters": [
+    {
+      "id": "winter_2026_c1",
+      "order": 1,
+      "title": "Lanterns on the Wall",
+      "landmark": "North Watchtower",
+      "hpThresholdRatio": 0.0,
+      "loreText": "You take the final watch of the year. The wind bites hard, but the brazier holds a steady flame."
+    },
+    {
+      "id": "winter_2026_c2",
+      "order": 2,
+      "title": "Cracks in the Gate",
+      "landmark": "Iron Portcullis",
+      "hpThresholdRatio": 0.45,
+      "loreText": "Your strikes wear down the ice along the iron bars. Water drips onto the flagstones beneath the arch."
+    },
+    {
+      "id": "winter_2026_c3",
+      "order": 3,
+      "title": "Dawn Over Frostgate",
+      "landmark": "Outer Arch",
+      "hpThresholdRatio": 0.85,
+      "loreText": "The Warden leans back on weakened joints. One more steady push clears the road for the main crossing."
+    }
+  ]
+}

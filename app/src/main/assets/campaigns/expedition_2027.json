@@ -1,0 +1,64 @@
+{
+  "campaignId": "expedition_2027",
+  "title": "The Ashpeak Crossing",
+  "accentHex": "#C87D1A",
+  "isPrologue": false,
+  "startDate": "2027-01-01",
+  "endDate": "2027-12-20",
+  "boss": {
+    "name": "Cinder Colossus",
+    "archetype": "Basalt Titan",
+    "introLore": "The Cinder Colossus guards the high pass at Ashpeak. Its furnace heart keeps the valley dark through winter. Cross the range before December 20 to bring the beacon down.",
+    "defeatLore": "The Colossus cools and settles into the ridge. Clear air pours down the valley. Your camp lights a signal fire for the year ahead."
+  },
+  "chapters": [
+    {
+      "id": "exp_2027_c1",
+      "order": 1,
+      "title": "The Pine Trail",
+      "landmark": "Lower Woods",
+      "hpThresholdRatio": 0.0,
+      "loreText": "You leave Frostgate with a light pack. Wet snow lines the lower pines, and the trail markers remain clear."
+    },
+    {
+      "id": "exp_2027_c2",
+      "order": 2,
+      "title": "Sunken Causeway",
+      "landmark": "Flooded Basin",
+      "hpThresholdRatio": 0.17,
+      "loreText": "Spring thaw fills the low basin. Stone piers rise out of cold water, carrying the old supply road north."
+    },
+    {
+      "id": "exp_2027_c3",
+      "order": 3,
+      "title": "The Timberline Camp",
+      "landmark": "Gravel Ridge",
+      "hpThresholdRatio": 0.34,
+      "loreText": "Trees thin out at the ridge. You pitch camp on flat gravel and look across the grey scree toward Ashpeak."
+    },
+    {
+      "id": "exp_2027_c4",
+      "order": 4,
+      "title": "Sulfur Vents",
+      "landmark": "Warm Crags",
+      "hpThresholdRatio": 0.52,
+      "loreText": "Warm steam rises between cracked boulders. Each steady day brings you closer to the Colossus bastion."
+    },
+    {
+      "id": "exp_2027_c5",
+      "order": 5,
+      "title": "Basalt Steps",
+      "landmark": "Cliff Stair",
+      "hpThresholdRatio": 0.70,
+      "loreText": "Carved stairs climb the cliff face. Below the clouds, smoke lifts from the fortress roof."
+    },
+    {
+      "id": "exp_2027_c6",
+      "order": 6,
+      "title": "The Final Ridge",
+      "landmark": "Ashpeak Summit",
+      "hpThresholdRatio": 0.86,
+      "loreText": "The furnace door stands open. Finish your remaining climbs before December 20 to drop the Colossus."
+    }
+  ]
+}
