@@ -1,0 +1,38 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- Top ring handle -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M19,12 C19,7.5 29,7.5 29,12"
+        android:strokeWidth="2.5"
+        android:strokeColor="#9C6B28" />
+    <!-- Lantern cap -->
+    <path
+        android:fillColor="#B8832E"
+        android:pathData="M15,15 L33,15 L30,11 L18,11 Z" />
+    <!-- Glass cage glow -->
+    <path
+        android:fillColor="#FFE082"
+        android:pathData="M17,15 L31,15 L30,34 L18,34 Z" />
+    <!-- Flame core -->
+    <path
+        android:fillColor="#F09C28"
+        android:pathData="M24,19 C27,23 28,27 24,31 C20,27 21,23 24,19 Z" />
+    <path
+        android:fillColor="#FFF8E1"
+        android:pathData="M24,23 C25.5,25 26,27.5 24,29.5 C22,27.5 22.5,25 24,23 Z" />
+    <!-- Cage bars -->
+    <path
+        android:fillColor="#9C6B28"
+        android:pathData="M16,15 L18.2,15 L19,34 L16.8,34 Z" />
+    <path
+        android:fillColor="#9C6B28"
+        android:pathData="M29.8,15 L32,15 L31.2,34 L29,34 Z" />
+    <!-- Base -->
+    <path
+        android:fillColor="#B8832E"
+        android:pathData="M14,34 L34,34 L32,39 L16,39 Z" />
+</vector>

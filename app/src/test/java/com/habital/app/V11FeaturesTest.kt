@@ -164,16 +164,16 @@ class V11FeaturesTest {
         assertEquals(7, RpgProgression.nextEquipment(0)?.requiredDays)
 
         assertEquals(2, RpgProgression.unlockedEquipment(7).size)
-        assertEquals(1.05, RpgProgression.totalEquipmentMultiplier(7), 1e-6)
+        assertEquals(1.00, RpgProgression.totalEquipmentMultiplier(7), 1e-6)
 
         assertEquals(3, RpgProgression.unlockedEquipment(21).size)
-        assertEquals(1.13, RpgProgression.totalEquipmentMultiplier(21), 1e-6)
+        assertEquals(1.00, RpgProgression.totalEquipmentMultiplier(21), 1e-6)
 
         assertEquals(4, RpgProgression.unlockedEquipment(45).size)
-        assertEquals(1.25, RpgProgression.totalEquipmentMultiplier(45), 1e-6)
+        assertEquals(1.00, RpgProgression.totalEquipmentMultiplier(45), 1e-6)
 
         assertEquals(5, RpgProgression.unlockedEquipment(90).size)
-        assertEquals(1.40, RpgProgression.totalEquipmentMultiplier(90), 1e-6)
+        assertEquals(1.00, RpgProgression.totalEquipmentMultiplier(90), 1e-6)
         assertNull(RpgProgression.nextEquipment(90))
     }
 

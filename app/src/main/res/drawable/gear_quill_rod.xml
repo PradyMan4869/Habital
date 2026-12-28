@@ -1,0 +1,26 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- Feather plume -->
+    <path
+        android:fillColor="#1A7F64"
+        android:pathData="M39,7 C30,8 21,16 16,28 L20,32 C31,26 40,17 39,7 Z" />
+    <!-- Feather light edge -->
+    <path
+        android:fillColor="#4AC6A4"
+        android:pathData="M39,7 C33,9 26,15 21,23 L25,24 C32,19 37,13 39,7 Z" />
+    <!-- Central quill spine -->
+    <path
+        android:fillColor="#F7F0DE"
+        android:pathData="M11,39 L14,41 L37,10 L35,9 Z" />
+    <!-- Amber band -->
+    <path
+        android:fillColor="#C87D1A"
+        android:pathData="M14.5,31 L21.5,35.5 L19.5,38 L12.5,33.5 Z" />
+    <!-- Gold nib -->
+    <path
+        android:fillColor="#E0A43E"
+        android:pathData="M8,43 L11,36 L16,39 Z" />
+</vector>

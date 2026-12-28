@@ -114,6 +114,9 @@ data class BackupPreferencesDto(
     val onboardingCompleted: Boolean = false,
     val avatarName: String = "Traveler",
     val avatarClass: String = "SCOUT",
+    val equippedWeaponId: String = "oak_staff",
+    val equippedArmorId: String = "traveler_tunic",
+    val equippedRelicId: String = "brass_lantern",
 )
 
 @Serializable

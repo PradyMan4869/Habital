@@ -1,6 +1,7 @@
 package com.habital.app.ui.today
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -53,6 +54,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -63,10 +66,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.habital.app.domain.campaign.DamageCalculator
+import com.habital.app.domain.model.AvatarClass
 import com.habital.app.domain.model.HabitCategory
 import com.habital.app.domain.model.HabitKind
 import com.habital.app.domain.model.ScheduleRule
 import com.habital.app.domain.model.ThemeMode
+import com.habital.app.ui.hero.heroDrawableForClass
 import com.habital.app.ui.theme.HabitIconCatalog
 import com.habital.app.ui.theme.HabitalTheme
 import com.habital.app.ui.theme.HabitalThemeTokens
@@ -109,6 +114,10 @@ data class TodayUiState(
     val dateLabel: String = "Today",
     val isPausedGlobally: Boolean = false,
     val campaignBanner: TodayCampaignBannerUi? = null,
+    val heroHp: Int = 100,
+    val heroMaxHp: Int = 100,
+    val avatarName: String = "Traveler",
+    val avatarClass: AvatarClass = AvatarClass.SCOUT,
     val recoveryHabits: List<TodayHabitUi> = emptyList(),
     val dueHabits: List<TodayHabitUi> = emptyList(),
     val completedHabits: List<TodayHabitUi> = emptyList(),
@@ -160,6 +169,10 @@ fun TodayScreen(
                     item(key = "campaign_banner") {
                         CompactCampaignBanner(
                             banner = uiState.campaignBanner,
+                            avatarName = uiState.avatarName,
+                            avatarClass = uiState.avatarClass,
+                            heroHp = uiState.heroHp,
+                            heroMaxHp = uiState.heroMaxHp,
                             onClick = onOpenCampaign,
                         )
                     }
@@ -275,6 +288,10 @@ fun TodayScreen(
                     } else if (uiState.campaignBanner != null) {
                         CompactCampaignBanner(
                             banner = uiState.campaignBanner,
+                            avatarName = uiState.avatarName,
+                            avatarClass = uiState.avatarClass,
+                            heroHp = uiState.heroHp,
+                            heroMaxHp = uiState.heroMaxHp,
                             onClick = onOpenCampaign,
                         )
                     }
@@ -395,6 +412,10 @@ private fun NumericEntryDialog(
 @Composable
 private fun CompactCampaignBanner(
     banner: TodayCampaignBannerUi,
+    avatarName: String,
+    avatarClass: AvatarClass,
+    heroHp: Int,
+    heroMaxHp: Int,
     onClick: () -> Unit,
 ) {
     val extended = HabitalThemeTokens.colors
@@ -427,12 +448,19 @@ private fun CompactCampaignBanner(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.weight(1f),
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Shield,
-                        contentDescription = null,
-                        tint = extended.boss,
-                        modifier = Modifier.size(18.dp),
-                    )
+                    Surface(
+                        modifier = Modifier.size(26.dp),
+                        shape = CircleShape,
+                        color = Color(0xFFF7F6F1),
+                        border = BorderStroke(1.dp, extended.border),
+                    ) {
+                        Image(
+                            painter = painterResource(id = heroDrawableForClass(avatarClass)),
+                            contentDescription = avatarName,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.fillMaxSize().padding(2.dp),
+                        )
+                    }
                     Text(
                         text = banner.chapterTitle,
                         style = MaterialTheme.typography.titleSmall,
@@ -441,11 +469,17 @@ private fun CompactCampaignBanner(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                Text(
-                    text = "${banner.hpRemaining} / ${banner.hpMax} HP",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = extended.boss,
-                )
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                ) {
+                    Text(
+                        text = "HP $heroHp/$heroMaxHp",
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                }
             }
 
             LinearProgressIndicator(
@@ -457,6 +491,12 @@ private fun CompactCampaignBanner(
                 color = extended.boss,
                 trackColor = extended.bossContainer,
                 strokeCap = StrokeCap.Round,
+            )
+
+            Text(
+                text = "${banner.bossName}: ${banner.hpRemaining} / ${banner.hpMax} HP left",
+                style = MaterialTheme.typography.labelSmall,
+                color = extended.boss,
             )
         }
     }

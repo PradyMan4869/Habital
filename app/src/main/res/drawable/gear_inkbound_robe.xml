@@ -1,0 +1,29 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- Scholar robe body -->
+    <path
+        android:fillColor="#1B5E63"
+        android:pathData="M15,8 L33,8 L42,18 L37,24 L33,20 L36,42 L12,42 L15,20 L11,24 L6,18 Z" />
+    <!-- Parchment stole -->
+    <path
+        android:fillColor="#F2E6CE"
+        android:pathData="M19,8 L22,8 L21,42 L17.5,42 Z" />
+    <path
+        android:fillColor="#F2E6CE"
+        android:pathData="M26,8 L29,8 L30.5,42 L27,42 Z" />
+    <!-- Amber collar trim -->
+    <path
+        android:fillColor="#C87D1A"
+        android:pathData="M18,8 L30,8 L24,18 Z" />
+    <!-- Inner teal lapel -->
+    <path
+        android:fillColor="#2B9E8F"
+        android:pathData="M21,10 L27,10 L24,15 Z" />
+    <!-- Amber sash -->
+    <path
+        android:fillColor="#C87D1A"
+        android:pathData="M14.5,26 L33.5,26 L33.5,29.5 L14.5,29.5 Z" />
+</vector>

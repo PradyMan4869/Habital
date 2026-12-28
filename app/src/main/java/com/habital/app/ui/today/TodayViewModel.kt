@@ -3,6 +3,7 @@ package com.habital.app.ui.today
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.habital.app.data.preferences.UserPreferencesData
 import com.habital.app.data.repository.HabitRepository
 import com.habital.app.domain.campaign.DamageCalculator
 import com.habital.app.domain.campaign.RpgProgression
@@ -50,12 +51,15 @@ class TodayViewModel(
         repository.pausePeriods,
         repository.activeCampaignState,
     ) { habits, rules, events, pauses, campaignState ->
+        Triple(habits to rules, events to pauses, campaignState)
+    }.combine(repository.preferences) { (habitRules, eventPauses, campaignState), prefs ->
         buildState(
-            habits = habits,
-            rules = rules,
-            events = events,
-            pauses = pauses,
+            habits = habitRules.first,
+            rules = habitRules.second,
+            events = eventPauses.first,
+            pauses = eventPauses.second,
             campaignState = campaignState,
+            prefs = prefs,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -157,6 +161,7 @@ class TodayViewModel(
         events: List<CompletionEvent>,
         pauses: List<PausePeriod>,
         campaignState: CampaignState?,
+        prefs: UserPreferencesData,
     ): TodayUiState {
         val today = ScheduleEvaluator.logicalDate(Instant.now(), zoneIdProvider())
         val dateLabel = today.format(DateTimeFormatter.ofPattern("EEEE, MMM d", Locale.getDefault()))
@@ -174,6 +179,13 @@ class TodayViewModel(
         val equipmentMultiplier = RpgProgression.totalEquipmentMultiplier(distinctActiveDays)
 
         val rulesByHabit = rules.groupBy { it.habitId }
+        val heroHealth = RpgProgression.evaluateHeroHealth(
+            today = today,
+            habits = habits,
+            rulesByHabit = rulesByHabit,
+            events = events,
+            pauses = pauses,
+        )
         val completionsByHabit = events
             .filter { !it.isRelapse }
             .groupBy { it.habitId }
@@ -291,6 +303,10 @@ class TodayViewModel(
             dateLabel = dateLabel,
             isPausedGlobally = isPausedGlobally,
             campaignBanner = banner,
+            heroHp = heroHealth.currentHp,
+            heroMaxHp = heroHealth.maxHp,
+            avatarName = prefs.avatarName,
+            avatarClass = prefs.avatarClass,
             recoveryHabits = recovery,
             dueHabits = due,
             completedHabits = done,

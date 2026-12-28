@@ -48,6 +48,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.habital.app.domain.model.AchievementItem
+import com.habital.app.domain.model.AvatarClass
+import com.habital.app.domain.model.BattleEventType
 import com.habital.app.domain.model.ThemeMode
 import com.habital.app.ui.theme.HabitalTheme
 import com.habital.app.ui.theme.HabitalThemeTokens
@@ -94,7 +96,11 @@ data class CampaignUiState(
     val daysRemaining: Long = 0,
     val endDateLabel: String = "",
     val avatarName: String = "Traveler",
+    val avatarClass: AvatarClass = AvatarClass.SCOUT,
     val avatarClassLabel: String = "Scout",
+    val heroHp: Int = 100,
+    val heroMaxHp: Int = 100,
+    val battleEventType: BattleEventType = BattleEventType.NONE,
     val distinctActiveDays: Int = 0,
     val equipmentBonusPercent: Int = 0,
     val equipment: List<EquipmentProgressUi> = emptyList(),
@@ -341,13 +347,26 @@ internal fun BossCard(uiState: CampaignUiState) {
                 }
             }
 
+            BattleStageView(
+                campaignId = uiState.campaignId,
+                avatarName = uiState.avatarName,
+                avatarClass = uiState.avatarClass,
+                heroHp = uiState.heroHp,
+                heroMaxHp = uiState.heroMaxHp,
+                bossName = uiState.bossName.ifBlank { "Campaign Boss" },
+                bossHpRemaining = uiState.hpRemaining,
+                bossHpMax = uiState.hpMax,
+                damageDealtTotal = uiState.damageDealt,
+                battleEventType = uiState.battleEventType,
+            )
+
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Surface(
-                    modifier = Modifier.size(48.dp),
-                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.size(40.dp),
+                    shape = RoundedCornerShape(12.dp),
                     color = extended.bossContainer,
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -359,7 +378,7 @@ internal fun BossCard(uiState: CampaignUiState) {
                             },
                             contentDescription = null,
                             tint = extended.boss,
-                            modifier = Modifier.size(26.dp),
+                            modifier = Modifier.size(22.dp),
                         )
                     }
                 }

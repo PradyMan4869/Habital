@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.habital.app.domain.model.AvatarClass
+import com.habital.app.domain.model.EquipmentSlot
 import com.habital.app.domain.model.ThemeMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -26,6 +27,9 @@ data class UserPreferencesData(
     val onboardingCompleted: Boolean = false,
     val avatarName: String = "Traveler",
     val avatarClass: AvatarClass = AvatarClass.SCOUT,
+    val equippedWeaponId: String = "oak_staff",
+    val equippedArmorId: String = "traveler_tunic",
+    val equippedRelicId: String = "brass_lantern",
 )
 
 class UserPreferences(
@@ -45,6 +49,9 @@ class UserPreferences(
             onboardingCompleted = prefs[KEY_ONBOARDING_COMPLETED] ?: false,
             avatarName = prefs[KEY_AVATAR_NAME]?.takeIf { it.isNotBlank() } ?: "Traveler",
             avatarClass = avatarClass,
+            equippedWeaponId = prefs[KEY_EQUIPPED_WEAPON_ID]?.takeIf { it.isNotBlank() } ?: "oak_staff",
+            equippedArmorId = prefs[KEY_EQUIPPED_ARMOR_ID]?.takeIf { it.isNotBlank() } ?: "traveler_tunic",
+            equippedRelicId = prefs[KEY_EQUIPPED_RELIC_ID]?.takeIf { it.isNotBlank() } ?: "brass_lantern",
         )
     }
 
@@ -96,6 +103,19 @@ class UserPreferences(
         }
     }
 
+    suspend fun setEquippedGear(slot: EquipmentSlot, gearId: String) {
+        val cleaned = gearId.trim()
+        if (cleaned.isEmpty()) return
+        val key = when (slot) {
+            EquipmentSlot.WEAPON -> KEY_EQUIPPED_WEAPON_ID
+            EquipmentSlot.ARMOR -> KEY_EQUIPPED_ARMOR_ID
+            EquipmentSlot.RELIC -> KEY_EQUIPPED_RELIC_ID
+        }
+        context.habitalDataStore.edit { prefs ->
+            prefs[key] = cleaned
+        }
+    }
+
     companion object {
         private val KEY_THEME_MODE = stringPreferencesKey("theme_mode")
         private val KEY_NOTIFICATIONS_ENABLED = booleanPreferencesKey("notifications_enabled")
@@ -105,5 +125,8 @@ class UserPreferences(
         private val KEY_ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
         private val KEY_AVATAR_NAME = stringPreferencesKey("avatar_name")
         private val KEY_AVATAR_CLASS = stringPreferencesKey("avatar_class")
+        private val KEY_EQUIPPED_WEAPON_ID = stringPreferencesKey("equipped_weapon_id")
+        private val KEY_EQUIPPED_ARMOR_ID = stringPreferencesKey("equipped_armor_id")
+        private val KEY_EQUIPPED_RELIC_ID = stringPreferencesKey("equipped_relic_id")
     }
 }

@@ -6,9 +6,13 @@ import androidx.lifecycle.viewModelScope
 import com.habital.app.data.preferences.UserPreferencesData
 import com.habital.app.data.repository.HabitRepository
 import com.habital.app.domain.campaign.RpgProgression
+import com.habital.app.domain.model.AvatarClass
+import com.habital.app.domain.model.BattleEventType
 import com.habital.app.domain.model.CampaignState
 import com.habital.app.domain.model.CompletionEvent
 import com.habital.app.domain.model.Habit
+import com.habital.app.domain.model.PausePeriod
+import com.habital.app.domain.model.ScheduleRule
 import com.habital.app.domain.model.SrhiResponse
 import com.habital.app.domain.scheduling.ScheduleEvaluator
 import com.habital.app.domain.srhi.SrhiScorer
@@ -31,14 +35,20 @@ class CampaignViewModel(
     val uiState: StateFlow<CampaignUiState> = combine(
         repository.activeCampaignState,
         repository.habits,
+        repository.scheduleRules,
         repository.completionEvents,
-        repository.srhiResponses,
-        repository.preferences,
-    ) { campaignState, habits, events, responses, prefs ->
+        repository.pausePeriods,
+    ) { campaignState, habits, rules, events, pauses ->
+        Triple(campaignState, habits to rules, events to pauses)
+    }.combine(
+        combine(repository.srhiResponses, repository.preferences) { r, p -> r to p },
+    ) { (campaignState, habitRules, eventPauses), (responses, prefs) ->
         buildState(
             campaignState = campaignState,
-            habits = habits,
-            events = events,
+            habits = habitRules.first,
+            rules = habitRules.second,
+            events = eventPauses.first,
+            pauses = eventPauses.second,
             responses = responses,
             prefs = prefs,
         )
@@ -51,13 +61,23 @@ class CampaignViewModel(
     private fun buildState(
         campaignState: CampaignState?,
         habits: List<Habit>,
+        rules: List<ScheduleRule>,
         events: List<CompletionEvent>,
+        pauses: List<PausePeriod>,
         responses: List<SrhiResponse>,
         prefs: UserPreferencesData,
     ): CampaignUiState {
         val today = ScheduleEvaluator.logicalDate(Instant.now(), zoneIdProvider())
         val state = campaignState ?: return CampaignUiState(isLoading = false)
         val definition = repository.campaignDefinitions.firstOrNull { it.campaignId == state.campaignId }
+
+        val heroHealth = RpgProgression.evaluateHeroHealth(
+            today = today,
+            habits = habits,
+            rulesByHabit = rules.groupBy { it.habitId },
+            events = events,
+            pauses = pauses,
+        )
 
         val hpRemaining = (state.bossMaxHp - state.damageDealtTotal).coerceAtLeast(0)
         val progressRatio = if (state.bossMaxHp > 0) {
@@ -159,7 +179,11 @@ class CampaignViewModel(
             daysRemaining = daysRemaining,
             endDateLabel = endDateLabel,
             avatarName = prefs.avatarName,
+            avatarClass = prefs.avatarClass,
             avatarClassLabel = prefs.avatarClass.label,
+            heroHp = heroHealth.currentHp,
+            heroMaxHp = heroHealth.maxHp,
+            battleEventType = heroHealth.lastEventType,
             distinctActiveDays = distinctActiveDays,
             equipmentBonusPercent = ((equipmentMultiplier - 1.0) * 100.0).roundToInt(),
             equipment = equipmentItems,

@@ -1,0 +1,56 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+    <!-- Violet hooded cloak flowing back -->
+    <path
+        android:fillColor="#5E4585"
+        android:pathData="M34,36 L14,76 L32,80 L44,48 Z" />
+    <!-- Boots -->
+    <path
+        android:fillColor="#311B92"
+        android:pathData="M39,72 L46,72 L46,86 L37,86 Z" />
+    <path
+        android:fillColor="#261A4D"
+        android:pathData="M51,72 L58,72 L61,86 L52,86 Z" />
+    <!-- Indigo mage robe -->
+    <path
+        android:fillColor="#7B5EA7"
+        android:pathData="M33,38 L58,38 L64,74 L30,74 Z" />
+    <!-- Gold hem & sash trim -->
+    <path
+        android:fillColor="#F0B357"
+        android:pathData="M31,70 L63,70 L64,74 L30,74 Z" />
+    <path
+        android:fillColor="#F0B357"
+        android:pathData="M34,54 L60,54 L60,58 L34,58 Z" />
+    <!-- Pointed hood & brim -->
+    <path
+        android:fillColor="#5E4585"
+        android:pathData="M24,18 L58,14 L62,36 L34,36 Z" />
+    <path
+        android:fillColor="#F0B357"
+        android:pathData="M34,33 L62,33 L62,36 L34,36 Z" />
+    <!-- Shadowed face & glowing teal eyes -->
+    <path
+        android:fillColor="#1C1629"
+        android:pathData="M42,20 L60,20 L60,33 L42,33 Z" />
+    <path
+        android:fillColor="#4AC6A4"
+        android:pathData="M49,25 L54,25 L54,28 L49,28 Z" />
+    <path
+        android:fillColor="#4AC6A4"
+        android:pathData="M56,25 L59,25 L59,28 L56,28 Z" />
+    <!-- Starlight staff held forward -->
+    <path
+        android:fillColor="#C87D1A"
+        android:pathData="M68,26 L73,26 L75,84 L70,84 Z" />
+    <!-- Glowing crystal orb -->
+    <path
+        android:fillColor="#4AC6A4"
+        android:pathData="M70.5,12 L79,21 L70.5,30 L62,21 Z" />
+    <path
+        android:fillColor="#B2DFDB"
+        android:pathData="M70.5,16 L75,21 L70.5,26 L66,21 Z" />
+</vector>

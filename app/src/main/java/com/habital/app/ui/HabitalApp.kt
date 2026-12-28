@@ -1,5 +1,6 @@
 package com.habital.app.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -18,6 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -66,6 +68,8 @@ import com.habital.app.ui.campaign.CampaignViewModel
 import com.habital.app.ui.habitdetail.HabitDetailScreen
 import com.habital.app.ui.habitdetail.HabitDetailUiState
 import com.habital.app.ui.habitdetail.HabitEditorSheet
+import com.habital.app.ui.hero.HeroScreen
+import com.habital.app.ui.hero.HeroViewModel
 import com.habital.app.ui.onboarding.OnboardingScreen
 import com.habital.app.ui.settings.SettingsBackupScreen
 import com.habital.app.ui.settings.SettingsUiState
@@ -84,6 +88,7 @@ private enum class HabitalTab(
 ) {
     TODAY("Today", Icons.Rounded.CheckCircle),
     CAMPAIGN("Campaign", Icons.Rounded.Shield),
+    HERO("Hero", Icons.Rounded.Person),
     ANALYTICS("Analytics", Icons.Rounded.BarChart),
 }
 
@@ -107,10 +112,12 @@ fun HabitalApp(
 
     val todayViewModel: TodayViewModel = viewModel(factory = TodayViewModel.factory(repository))
     val campaignViewModel: CampaignViewModel = viewModel(factory = CampaignViewModel.factory(repository))
+    val heroViewModel: HeroViewModel = viewModel(factory = HeroViewModel.factory(repository))
     val analyticsViewModel: AnalyticsViewModel = viewModel(factory = AnalyticsViewModel.Factory(repository))
 
     val todayState by todayViewModel.uiState.collectAsState()
     val campaignState by campaignViewModel.uiState.collectAsState()
+    val heroState by heroViewModel.uiState.collectAsState()
     val analyticsState by analyticsViewModel.uiState.collectAsState()
 
     var currentTab by remember { mutableStateOf(HabitalTab.TODAY) }
@@ -144,6 +151,17 @@ fun HabitalApp(
             if (result == SnackbarResult.ActionPerformed && event.undoHabitId != null) {
                 todayViewModel.undoHabit(event.undoHabitId)
             }
+        }
+    }
+
+    BackHandler(
+        enabled = showOnboardingOverlay || overlayRoute != null || selectedExpandedHabitId != null || currentTab != HabitalTab.TODAY,
+    ) {
+        when {
+            showOnboardingOverlay -> showOnboardingOverlay = false
+            overlayRoute != null -> overlayRoute = null
+            selectedExpandedHabitId != null -> selectedExpandedHabitId = null
+            currentTab != HabitalTab.TODAY -> currentTab = HabitalTab.TODAY
         }
     }
 
@@ -449,6 +467,12 @@ fun HabitalApp(
                                     onOpenMasteryCheck = { habitId ->
                                         activeSrhiTarget = habitId to SrhiInstrument.SRBAI_4
                                     },
+                                )
+
+                                HabitalTab.HERO -> HeroScreen(
+                                    uiState = heroState,
+                                    onSelectSetFilter = { set -> heroViewModel.selectSetFilter(set) },
+                                    onEquipGear = { gear -> heroViewModel.equipGear(gear) },
                                 )
 
                                 HabitalTab.ANALYTICS -> AnalyticsScreen(

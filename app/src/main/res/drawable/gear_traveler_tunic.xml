@@ -1,0 +1,29 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- Tunic body & sleeves -->
+    <path
+        android:fillColor="#4A7C59"
+        android:pathData="M15,9 L33,9 L42,18 L37,24 L33,20 L33,40 L15,40 L15,20 L11,24 L6,18 Z" />
+    <!-- Collar V-notch -->
+    <path
+        android:fillColor="#E8DFCA"
+        android:pathData="M20,9 L24,18 L28,9 Z" />
+    <!-- Hem accent -->
+    <path
+        android:fillColor="#34593F"
+        android:pathData="M15,36 L33,36 L33,40 L15,40 Z" />
+    <!-- Leather belt -->
+    <path
+        android:fillColor="#7A5230"
+        android:pathData="M15,26 L33,26 L33,30 L15,30 Z" />
+    <!-- Brass buckle -->
+    <path
+        android:fillColor="#E0A43E"
+        android:pathData="M21.5,25.5 L26.5,25.5 L26.5,30.5 L21.5,30.5 Z" />
+    <path
+        android:fillColor="#7A5230"
+        android:pathData="M22.8,26.8 L25.2,26.8 L25.2,29.2 L22.8,29.2 Z" />
+</vector>

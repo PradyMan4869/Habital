@@ -24,6 +24,7 @@ import com.habital.app.domain.model.AvatarClass
 import com.habital.app.domain.model.CampaignDefinition
 import com.habital.app.domain.model.CampaignState
 import com.habital.app.domain.model.CompletionEvent
+import com.habital.app.domain.model.EquipmentSlot
 import com.habital.app.domain.model.Habit
 import com.habital.app.domain.model.HabitCategory
 import com.habital.app.domain.model.HabitKind
@@ -291,12 +292,7 @@ class HabitRepository(
         )
         val activeRule = dueStatus.activeRule ?: return null
 
-        val distinctActiveDays = allEvents
-            .filter { !it.isRelapse }
-            .map { it.logicalDate }
-            .toSet()
-            .size
-        val equipmentMultiplier = RpgProgression.totalEquipmentMultiplier(distinctActiveDays)
+        val equipmentMultiplier = 1.0
         val categoryMultiplier = habit.category.damageMultiplier
         val cleanStreakDay = if (habit.habitKind == HabitKind.BAD_HABIT) {
             if (isRelapse) 0 else cleanStreakDays(habitId, today.minusDays(1), allEvents) + 1
@@ -473,7 +469,11 @@ class HabitRepository(
         return updated.toDomain()
     }
 
-    suspend fun exportBackupJson(appVersion: String = "1.1.0"): String {
+    suspend fun setEquippedGear(slot: EquipmentSlot, gearId: String) {
+        userPreferences.setEquippedGear(slot, gearId)
+    }
+
+    suspend fun exportBackupJson(appVersion: String = "1.2.0"): String {
         val prefs = userPreferences.preferences.first()
         val payload = backupManager.buildCurrentPayload(
             appVersion = appVersion,
@@ -486,6 +486,9 @@ class HabitRepository(
                 onboardingCompleted = prefs.onboardingCompleted,
                 avatarName = prefs.avatarName,
                 avatarClass = prefs.avatarClass.name,
+                equippedWeaponId = prefs.equippedWeaponId,
+                equippedArmorId = prefs.equippedArmorId,
+                equippedRelicId = prefs.equippedRelicId,
             ),
         )
         return backupManager.encodePayload(payload)
@@ -496,7 +499,7 @@ class HabitRepository(
 
     suspend fun applyMergedImport(
         payload: BackupPayload,
-        appVersion: String = "1.1.0",
+        appVersion: String = "1.2.0",
     ): com.habital.app.data.backup.MergeResult {
         val prefs = userPreferences.preferences.first()
         return backupManager.applyMergedImport(
@@ -511,6 +514,9 @@ class HabitRepository(
                 onboardingCompleted = prefs.onboardingCompleted,
                 avatarName = prefs.avatarName,
                 avatarClass = prefs.avatarClass.name,
+                equippedWeaponId = prefs.equippedWeaponId,
+                equippedArmorId = prefs.equippedArmorId,
+                equippedRelicId = prefs.equippedRelicId,
             ),
         )
     }
@@ -527,6 +533,9 @@ class HabitRepository(
             userPreferences.setOnboardingCompleted(prefs.onboardingCompleted)
             userPreferences.setAvatarName(prefs.avatarName)
             userPreferences.setAvatarClass(avatarClass)
+            userPreferences.setEquippedGear(EquipmentSlot.WEAPON, prefs.equippedWeaponId)
+            userPreferences.setEquippedGear(EquipmentSlot.ARMOR, prefs.equippedArmorId)
+            userPreferences.setEquippedGear(EquipmentSlot.RELIC, prefs.equippedRelicId)
         }
     }
 

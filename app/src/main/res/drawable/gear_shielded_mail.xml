@@ -1,0 +1,29 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- Steel chestplate silhouette -->
+    <path
+        android:fillColor="#526D82"
+        android:pathData="M14,8 L34,8 L41,16 L35,23 L33,20 L33,39 L24,42 L15,39 L15,20 L13,23 L7,16 Z" />
+    <!-- Inner mail highlight -->
+    <path
+        android:fillColor="#9DB2BF"
+        android:pathData="M18,12 L30,12 L30,36 L24,38.5 L18,36 Z" />
+    <!-- Center ridge -->
+    <path
+        android:fillColor="#DDE6ED"
+        android:pathData="M23,12 L25,12 L25,38 L24,38.5 L23,38 Z" />
+    <!-- Emerald chest emblem -->
+    <path
+        android:fillColor="#1A7F64"
+        android:pathData="M24,18 L28.5,24 L24,30 L19.5,24 Z" />
+    <!-- Shoulder trims -->
+    <path
+        android:fillColor="#27374D"
+        android:pathData="M7,16 L14,8 L17,11 L11,19 Z" />
+    <path
+        android:fillColor="#27374D"
+        android:pathData="M41,16 L34,8 L31,11 L37,19 Z" />
+</vector>

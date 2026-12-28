@@ -1,0 +1,26 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- Wooden staff shaft -->
+    <path
+        android:fillColor="#7A5230"
+        android:pathData="M11,42 L15,44 L36,11 L32,9 Z" />
+    <!-- Highlight grain -->
+    <path
+        android:fillColor="#A47148"
+        android:pathData="M12.5,42 L14,42.8 L34,11.2 L32.5,10.4 Z" />
+    <!-- Leather grip wrap -->
+    <path
+        android:fillColor="#C87D1A"
+        android:pathData="M18.2,30.5 L22.2,32.9 L20.7,35.3 L16.7,32.9 Z" />
+    <!-- Branch curl at top -->
+    <path
+        android:fillColor="#5C3B1E"
+        android:pathData="M31,9 C35,5 40,7 39,12 C38,15 35,16 33,14 L34,11.5 C35.5,12.5 36.8,11.8 36.8,10.5 C36.8,9 35,8.5 33,10 Z" />
+    <!-- Small green leaf sprout -->
+    <path
+        android:fillColor="#1A7F64"
+        android:pathData="M36,13 C41,11 43,16 39,19 C36,18 35,15.5 36,13 Z" />
+</vector>

@@ -175,6 +175,43 @@ data class HabitDamageStat(
     val eventCount: Int
 )
 
+enum class EquipmentSlot {
+    WEAPON,
+    ARMOR,
+    RELIC
+}
+
+enum class EquipmentSet {
+    STARTER,
+    KNIGHT,
+    SCHOLAR,
+    MAGE
+}
+
+enum class BattleEventType {
+    NONE,
+    PLAYER_ATTACK,
+    BOSS_ATTACK,
+    RECOVERY_ATTACK
+}
+
+data class CosmeticGear(
+    val id: String,
+    val name: String,
+    val slot: EquipmentSlot,
+    val set: EquipmentSet,
+    val requiredStreakDays: Int,
+    val lore: String,
+    val spriteKey: String
+)
+
+data class HeroHealthState(
+    val currentHp: Int,
+    val maxHp: Int,
+    val lastEventType: BattleEventType,
+    val recentDelta: Int
+)
+
 data class CampaignState(
     val campaignId: String,
     val year: Int,
