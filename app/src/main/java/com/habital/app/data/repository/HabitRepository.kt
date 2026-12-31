@@ -569,10 +569,6 @@ class HabitRepository(
         userPreferences.setEquippedGear(slot, gearId)
     }
 
-    suspend fun setEquippedGear(slot: EquipmentSlot, gearId: String) {
-        userPreferences.setEquippedGear(slot, gearId)
-    }
-
     suspend fun createTask(
         title: String,
         notes: String = "",
