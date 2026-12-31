@@ -3,10 +3,10 @@ package com.habital.app.ui.today
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import com.habital.app.data.preferences.UserPreferencesData
 import com.habital.app.data.repository.HabitRepository
 import com.habital.app.domain.campaign.DamageCalculator
 import com.habital.app.domain.campaign.RpgProgression
+import com.habital.app.domain.model.BossSealStatus
 import com.habital.app.domain.model.CampaignState
 import com.habital.app.domain.model.CompletionEvent
 import com.habital.app.domain.model.Habit
@@ -17,7 +17,10 @@ import com.habital.app.domain.model.PausePeriod
 import com.habital.app.domain.model.QuotaWindowMode
 import com.habital.app.domain.model.ScheduleRule
 import com.habital.app.domain.model.ScheduleType
+import com.habital.app.domain.model.SubTaskItem
+import com.habital.app.domain.model.TaskItem
 import com.habital.app.domain.scheduling.ScheduleEvaluator
+import com.habital.app.domain.tasks.TaskEngine
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -27,8 +30,10 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 data class TodayFeedbackMessage(
@@ -52,14 +57,17 @@ class TodayViewModel(
         repository.activeCampaignState,
     ) { habits, rules, events, pauses, campaignState ->
         Triple(habits to rules, events to pauses, campaignState)
-    }.combine(repository.preferences) { (habitRules, eventPauses, campaignState), prefs ->
+    }.combine(
+        combine(repository.tasks, repository.subTasks) { t, s -> t to s },
+    ) { (habitRules, eventPauses, campaignState), (tasks, subTasks) ->
         buildState(
             habits = habitRules.first,
             rules = habitRules.second,
             events = eventPauses.first,
             pauses = eventPauses.second,
             campaignState = campaignState,
-            prefs = prefs,
+            tasks = tasks,
+            subTasks = subTasks,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -83,13 +91,38 @@ class TodayViewModel(
                     isRelapse = false,
                 )
                 if (result != null) {
+                    val msg = if (habit.bossSeal.isSealed) {
+                        "${habit.title} done, but sealed (0 dmg). Finish ${habit.bossSeal.blockingTaskTitle ?: "linked task"} first."
+                    } else {
+                        "${habit.title} done. Dealt ${result.damageDealt} damage."
+                    }
                     _feedback.tryEmit(
                         TodayFeedbackMessage(
-                            text = "${habit.title} done. Dealt ${result.damageDealt} damage.",
+                            text = msg,
                             undoHabitId = habit.id,
                         ),
                     )
                 }
+            }
+        }
+    }
+
+    fun completeEarly(habit: TodayHabitUi) {
+        val today = ScheduleEvaluator.logicalDate(Instant.now(), zoneIdProvider())
+        viewModelScope.launch {
+            val result = repository.completeHabitToday(
+                habitId = habit.id,
+                targetDate = today,
+                recordedValue = if (habit.habitKind == HabitKind.NUMERIC) habit.targetValue else 1.0,
+                isRelapse = false,
+            )
+            if (result != null) {
+                _feedback.tryEmit(
+                    TodayFeedbackMessage(
+                        text = "${habit.title} done early (0.85x). Dealt ${result.damageDealt} damage.",
+                        undoHabitId = habit.id,
+                    ),
+                )
             }
         }
     }
@@ -155,13 +188,59 @@ class TodayViewModel(
         }
     }
 
+    fun createStandaloneTask(title: String, dueDate: LocalDate?) {
+        val clean = title.trim()
+        if (clean.isEmpty()) return
+        viewModelScope.launch {
+            repository.createTask(
+                title = clean,
+                notes = "",
+                linkedHabitId = null,
+                dueDate = dueDate,
+            )
+            _feedback.tryEmit(TodayFeedbackMessage(text = "Added task: $clean."))
+        }
+    }
+
+    fun toggleTask(taskId: String) {
+        viewModelScope.launch {
+            val delta = repository.toggleTaskCompleted(taskId)
+            if (delta > 0) {
+                _feedback.tryEmit(TodayFeedbackMessage(text = "Task done. Dealt $delta bonus damage."))
+            } else if (delta < 0) {
+                _feedback.tryEmit(TodayFeedbackMessage(text = "Task reopened."))
+            }
+        }
+    }
+
+    fun addSubTask(taskId: String, title: String) {
+        val clean = title.trim()
+        if (clean.isEmpty()) return
+        viewModelScope.launch {
+            repository.addSubTask(taskId = taskId, title = clean)
+        }
+    }
+
+    fun toggleSubTask(subTaskId: String) {
+        viewModelScope.launch {
+            repository.toggleSubTaskCompleted(subTaskId)
+        }
+    }
+
+    fun deleteTask(taskId: String) {
+        viewModelScope.launch {
+            repository.deleteTask(taskId)
+        }
+    }
+
     private fun buildState(
         habits: List<Habit>,
         rules: List<ScheduleRule>,
         events: List<CompletionEvent>,
         pauses: List<PausePeriod>,
         campaignState: CampaignState?,
-        prefs: UserPreferencesData,
+        tasks: List<TaskItem>,
+        subTasks: List<SubTaskItem>,
     ): TodayUiState {
         val today = ScheduleEvaluator.logicalDate(Instant.now(), zoneIdProvider())
         val dateLabel = today.format(DateTimeFormatter.ofPattern("EEEE, MMM d", Locale.getDefault()))
@@ -179,13 +258,6 @@ class TodayViewModel(
         val equipmentMultiplier = RpgProgression.totalEquipmentMultiplier(distinctActiveDays)
 
         val rulesByHabit = rules.groupBy { it.habitId }
-        val heroHealth = RpgProgression.evaluateHeroHealth(
-            today = today,
-            habits = habits,
-            rulesByHabit = rulesByHabit,
-            events = events,
-            pauses = pauses,
-        )
         val completionsByHabit = events
             .filter { !it.isRelapse }
             .groupBy { it.habitId }
@@ -194,9 +266,18 @@ class TodayViewModel(
             .filter { it.logicalDate == today }
             .associateBy { it.habitId }
 
+        val heroHealth = RpgProgression.evaluateHeroHealth(
+            today = today,
+            habits = habits,
+            rulesByHabit = rulesByHabit,
+            events = events,
+            pauses = pauses,
+        )
+
         val recovery = mutableListOf<TodayHabitUi>()
         val due = mutableListOf<TodayHabitUi>()
         val done = mutableListOf<TodayHabitUi>()
+        val upcoming = mutableListOf<Pair<LocalDate?, TodayHabitUi>>()
 
         habits.filter { !it.isArchived }
             .sortedBy { it.sortOrder }
@@ -213,6 +294,7 @@ class TodayViewModel(
                 val activeRule = status.activeRule ?: return@forEach
                 val todayEvent = todayEventByHabit[habit.id]
                 val isCompletedOrLoggedToday = todayEvent != null || status.isCompletedToday
+                val sealStatus = TaskEngine.evaluateBossSeal(habit.id, today, tasks)
 
                 val currentCleanStreak = if (habit.habitKind == HabitKind.BAD_HABIT) {
                     repository.cleanStreakDays(habit.id, today.minusDays(1), events)
@@ -236,6 +318,8 @@ class TodayViewModel(
                     cleanStreakDay = nextCleanStreakDay,
                     badHabitMaxDamage = habit.badHabitMaxDamage,
                     isRelapse = false,
+                    isEarlyCompletion = status.isEarlyEligible,
+                    isBossSealed = sealStatus.isSealed,
                 )
 
                 val damage = todayEvent?.damageDealt ?: damagePreview.damageDealt
@@ -267,13 +351,42 @@ class TodayViewModel(
                     recordedValueToday = todayEvent?.recordedValue,
                     quotaText = quotaText,
                     activeRule = activeRule,
+                    isEarlyEligible = status.isEarlyEligible,
+                    upcomingCountdownLabel = status.nextDueDate?.let { formatCountdown(today, it) },
+                    bossSeal = sealStatus,
                 )
 
                 when {
                     isCompletedOrLoggedToday -> done.add(item)
                     status.isDue && status.missedCount > 0 -> recovery.add(item)
                     status.isDue -> due.add(item)
+                    !status.isPaused -> upcoming.add(status.nextDueDate to item)
                 }
+            }
+
+        val sortedUpcoming = upcoming
+            .sortedWith(compareBy(nullsLast()) { it.first })
+            .map { it.second }
+
+        val subTasksByTask = subTasks.groupBy { it.taskId }
+        val standaloneTasks = tasks
+            .filter { it.linkedHabitId == null }
+            .sortedWith(compareBy<TaskItem> { it.isCompleted }.thenBy { it.dueDate ?: LocalDate.MAX })
+            .map { task ->
+                val children = subTasksByTask[task.id].orEmpty().sortedBy { it.sortOrder }
+                val completedSubs = children.count { it.isCompleted }
+                TodayTaskUi(
+                    id = task.id,
+                    title = task.title,
+                    dueDateLabel = task.dueDate?.let { formatCountdown(today, it) },
+                    isCompleted = task.isCompleted,
+                    minionDamage = if (task.isCompleted && task.damageDealt > 0) {
+                        task.damageDealt
+                    } else {
+                        TaskEngine.minionDamage(completedSubs)
+                    },
+                    subTasks = children,
+                )
             }
 
         val banner = campaignState?.let { state ->
@@ -305,11 +418,11 @@ class TodayViewModel(
             campaignBanner = banner,
             heroHp = heroHealth.currentHp,
             heroMaxHp = heroHealth.maxHp,
-            avatarName = prefs.avatarName,
-            avatarClass = prefs.avatarClass,
             recoveryHabits = recovery,
             dueHabits = due,
             completedHabits = done,
+            upcomingHabits = sortedUpcoming,
+            minionTasks = standaloneTasks,
             isLoading = false,
         )
     }
@@ -322,6 +435,17 @@ class TodayViewModel(
                     return TodayViewModel(repository) as T
                 }
             }
+
+        fun formatCountdown(today: LocalDate, target: LocalDate): String {
+            val days = ChronoUnit.DAYS.between(today, target)
+            return when {
+                days < 0L -> "Overdue"
+                days == 0L -> "Today"
+                days == 1L -> "Tomorrow"
+                days in 2L..6L -> "In $days days"
+                else -> "Due ${target.format(DateTimeFormatter.ofPattern("MMM d", Locale.getDefault()))}"
+            }
+        }
 
         fun formatScheduleLabel(rule: ScheduleRule): String = when (rule.type) {
             ScheduleType.DAILY -> "Daily"

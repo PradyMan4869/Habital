@@ -21,7 +21,9 @@
       "title": "The Pine Trail",
       "landmark": "Lower Woods",
       "hpThresholdRatio": 0.0,
-      "loreText": "You leave Frostgate with a light pack and a fresh brass compass. Wet snow clings to the lower pines, and old notched trunks guide you past frozen creeks. The pace feels modest at first, yet every logged mile lays the foundation for higher ground."
+      "loreText": "You leave Frostgate with a light pack and a fresh brass compass. Wet snow clings to the lower pines, and old notched trunks guide you past frozen creeks. The pace feels modest at first, yet every logged mile lays the foundation for higher ground.",
+      "miniBossName": "Bark Stalker",
+      "miniBossArchetype": "Timber Beast"
     },
     {
       "id": "exp_2027_c2",
@@ -29,7 +31,9 @@
       "title": "Sunken Causeway",
       "landmark": "Flooded Basin",
       "hpThresholdRatio": 0.17,
-      "loreText": "Spring thaw fills the wide basin north of the woods. Heavy stone piers rise out of cold grey water, carrying the old supply road between marsh reeds. Travelers who skip the planks lose their footing, while steady steps keep your pack dry."
+      "loreText": "Spring thaw fills the wide basin north of the woods. Heavy stone piers rise out of cold grey water, carrying the old supply road between marsh reeds. Travelers who skip the planks lose their footing, while steady steps keep your pack dry.",
+      "miniBossName": "Silt Lurker",
+      "miniBossArchetype": "Bog Drake"
     },
     {
       "id": "exp_2027_c3",
@@ -37,7 +41,9 @@
       "title": "The Timberline Camp",
       "landmark": "Gravel Ridge",
       "hpThresholdRatio": 0.34,
-      "loreText": "Trees thin out and stop along a flat gravel shelf. You pitch your tent behind a low windbreak built by past crews and boil kettle water over dry roots. Far across the grey scree, the twin shoulders of Ashpeak stand clear against evening clouds."
+      "loreText": "Trees thin out and stop along a flat gravel shelf. You pitch your tent behind a low windbreak built by past crews and boil kettle water over dry roots. Far across the grey scree, the twin shoulders of Ashpeak stand clear against evening clouds.",
+      "miniBossName": "Scree Horn",
+      "miniBossArchetype": "Ridge Ram"
     },
     {
       "id": "exp_2027_c4",
@@ -45,7 +51,9 @@
       "title": "Sulfur Vents",
       "landmark": "Warm Crags",
       "hpThresholdRatio": 0.52,
-      "loreText": "Warm steam curls from deep cracks between ochre boulders. The road winds past bubbling pools and old iron survey stakes etched with dates from long ago. You realize half the climb lies behind you, carried forward by ordinary days done well."
+      "loreText": "Warm steam curls from deep cracks between ochre boulders. The road winds past bubbling pools and old iron survey stakes etched with dates from long ago. You realize half the climb lies behind you, carried forward by ordinary days done well.",
+      "miniBossName": "Vent Crawler",
+      "miniBossArchetype": "Ash Beetle"
     },
     {
       "id": "exp_2027_c5",
@@ -53,7 +61,9 @@
       "title": "Basalt Steps",
       "landmark": "Cliff Stair",
       "hpThresholdRatio": 0.70,
-      "loreText": "Hundreds of square stairs climb directly up the dark cliff face. Below the cloud shelf, thin rivers glint like silver thread across the valley you left months ago. Heat radiates from the bastion roof just beyond the final turn."
+      "loreText": "Hundreds of square stairs climb directly up the dark cliff face. Below the cloud shelf, thin rivers glint like silver thread across the valley you left months ago. Heat radiates from the bastion roof just beyond the final turn.",
+      "miniBossName": "Slag Knight",
+      "miniBossArchetype": "Iron Sentinel"
     },
     {
       "id": "exp_2027_c6",
@@ -61,7 +71,9 @@
       "title": "The Final Ridge",
       "landmark": "Ashpeak Summit",
       "hpThresholdRatio": 0.86,
-      "loreText": "The furnace doors stand wide open on the windswept summit plateau. Orange light cuts through drifting ash as the Colossus braces for the last stand. Hold your routine through the closing stretch before December 20 to cool its heart for good."
+      "loreText": "The furnace doors stand wide open on the windswept summit plateau. Orange light cuts through drifting ash as the Colossus braces for the last stand. Hold your routine through the closing stretch before December 20 to cool its heart for good.",
+      "miniBossName": "Ember Warden",
+      "miniBossArchetype": "Furnace Guard"
     }
   ]
 }

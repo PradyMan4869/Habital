@@ -7,6 +7,8 @@ import com.habital.app.data.preferences.UserPreferencesData
 import com.habital.app.data.repository.HabitRepository
 import com.habital.app.domain.campaign.RpgProgression
 import com.habital.app.domain.model.AvatarClass
+import com.habital.app.domain.model.BossTrophy
+import com.habital.app.domain.model.CampaignState
 import com.habital.app.domain.model.CompletionEvent
 import com.habital.app.domain.model.CosmeticGear
 import com.habital.app.domain.model.EquipmentSet
@@ -37,6 +39,7 @@ data class HeroUiState(
     val heroHealth: HeroHealthState = HeroHealthState(100, 100, com.habital.app.domain.model.BattleEventType.NONE, 0),
     val bestStreakDays: Int = 0,
     val distinctActiveDays: Int = 0,
+    val trophies: List<BossTrophy> = emptyList(),
     val equippedWeapon: CosmeticGear? = null,
     val equippedArmor: CosmeticGear? = null,
     val equippedRelic: CosmeticGear? = null,
@@ -60,7 +63,9 @@ class HeroViewModel(
         repository.pausePeriods,
     ) { prefs, habits, rules, events, pauses ->
         Triple(prefs, habits to rules, events to pauses)
-    }.combine(selectedSetFilter) { (prefs, habitRules, eventPauses), setFilter ->
+    }.combine(
+        combine(selectedSetFilter, repository.campaignStates) { f, c -> f to c },
+    ) { (prefs, habitRules, eventPauses), (setFilter, campaignStates) ->
         buildState(
             prefs = prefs,
             habits = habitRules.first,
@@ -68,6 +73,7 @@ class HeroViewModel(
             events = eventPauses.first,
             pauses = eventPauses.second,
             setFilter = setFilter,
+            campaignStates = campaignStates,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -92,8 +98,13 @@ class HeroViewModel(
         events: List<CompletionEvent>,
         pauses: List<PausePeriod>,
         setFilter: EquipmentSet?,
+        campaignStates: List<CampaignState>,
     ): HeroUiState {
         val today = ScheduleEvaluator.logicalDate(Instant.now(), zoneIdProvider())
+        val trophies = RpgProgression.evaluateTrophies(
+            campaigns = campaignStates,
+            definitions = repository.campaignDefinitions,
+        )
         val rulesByHabit = rules.groupBy { it.habitId }
         val heroHealth = RpgProgression.evaluateHeroHealth(
             today = today,
@@ -142,6 +153,7 @@ class HeroViewModel(
             heroHealth = heroHealth,
             bestStreakDays = bestStreak,
             distinctActiveDays = activeDays,
+            trophies = trophies,
             equippedWeapon = equippedWeapon,
             equippedArmor = equippedArmor,
             equippedRelic = equippedRelic,

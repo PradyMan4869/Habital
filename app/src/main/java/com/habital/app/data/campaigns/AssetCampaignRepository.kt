@@ -39,6 +39,8 @@ private data class CampaignChapterDto(
     val landmark: String,
     val hpThresholdRatio: Double,
     val loreText: String,
+    val miniBossName: String? = null,
+    val miniBossArchetype: String? = null,
 )
 
 class AssetCampaignRepository(
@@ -104,6 +106,8 @@ class AssetCampaignRepository(
                             landmark = ch.landmark,
                             hpThresholdRatio = ch.hpThresholdRatio,
                             loreText = ch.loreText,
+                            miniBossName = ch.miniBossName,
+                            miniBossArchetype = ch.miniBossArchetype,
                         )
                     },
                 worldIntro = dto.worldIntro,

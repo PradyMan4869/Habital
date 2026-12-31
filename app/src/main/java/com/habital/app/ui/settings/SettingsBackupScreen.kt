@@ -28,11 +28,13 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.PauseCircle
 import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -69,7 +71,9 @@ import com.habital.app.data.backup.BackupPayload
 import com.habital.app.data.backup.BackupSummary
 import com.habital.app.data.backup.BackupValidationResult
 import com.habital.app.data.backup.MergeResult
+import com.habital.app.domain.agent.AgentCommandBatch
 import com.habital.app.domain.model.ThemeMode
+import com.habital.app.ui.agent.AgentBridgeSheet
 import com.habital.app.ui.audio.AmbientMixerSheet
 import com.habital.app.ui.sync.QrSyncSheet
 import com.habital.app.ui.theme.HabitalTheme
@@ -106,6 +110,9 @@ fun SettingsBackupScreen(
     onAmbientMixChange: (AmbientMixState) -> Unit = {},
     onResetProgress: suspend () -> Unit = {},
     onDeleteAllData: suspend () -> Unit = {},
+    onSendTestNotification: () -> Unit = {},
+    agentSnapshotJson: String = "",
+    onApplyAgentBatch: suspend (AgentCommandBatch) -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -118,6 +125,7 @@ fun SettingsBackupScreen(
     var showAmbientSheet by remember { mutableStateOf(false) }
     var showResetProgressDialog by remember { mutableStateOf(false) }
     var showDeleteAllDialog by remember { mutableStateOf(false) }
+    var showAgentBridgeSheet by remember { mutableStateOf(false) }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
@@ -329,6 +337,23 @@ fun SettingsBackupScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                Spacer(modifier = Modifier.height(10.dp))
+                OutlinedButton(
+                    onClick = {
+                        onSendTestNotification()
+                        statusMessage = "Test notification requested."
+                        isErrorStatus = false
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.NotificationsActive,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Send Test Notification")
+                }
             }
 
             // Vacation / global pause mode card
@@ -507,6 +532,28 @@ fun SettingsBackupScreen(
                 }
             }
 
+            // AI Agent Bridge (Offline) card
+            SettingsSectionCard(title = "AI Agent Bridge (Offline)") {
+                Text(
+                    text = "No built-in AI and no internet. Copy a local snapshot or import validated commands after review.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                OutlinedButton(
+                    onClick = { showAgentBridgeSheet = true },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.SmartToy,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Open AI Agent Bridge")
+                }
+            }
+
             // Data & Reset card
             SettingsSectionCard(title = "Data and reset") {
                 Text(
@@ -585,6 +632,14 @@ fun SettingsBackupScreen(
             Spacer(modifier = Modifier.height(16.dp))
             }
         }
+    }
+
+    if (showAgentBridgeSheet) {
+        AgentBridgeSheet(
+            snapshotJson = agentSnapshotJson,
+            onDismiss = { showAgentBridgeSheet = false },
+            onApplyBatch = onApplyAgentBatch,
+        )
     }
 
     if (showAmbientSheet) {

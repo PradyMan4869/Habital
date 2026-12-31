@@ -10,6 +10,8 @@ import com.habital.app.data.local.HabitalDatabase
 import com.habital.app.data.local.PausePeriodEntity
 import com.habital.app.data.local.ScheduleRuleEntity
 import com.habital.app.data.local.SrhiResponseEntity
+import com.habital.app.data.local.SubTaskEntity
+import com.habital.app.data.local.TaskEntity
 import com.habital.app.domain.model.IntervalAnchorMode
 import com.habital.app.domain.model.QuotaWindowMode
 import com.habital.app.domain.model.ScheduleType
@@ -120,6 +122,28 @@ data class BackupPreferencesDto(
 )
 
 @Serializable
+data class BackupTaskDto(
+    val id: String,
+    val title: String,
+    val notes: String = "",
+    val linkedHabitId: String? = null,
+    val dueDate: String? = null,
+    val isCompleted: Boolean = false,
+    val completedAtEpochMs: Long? = null,
+    val createdAtDate: String,
+    val damageDealt: Int = 0,
+)
+
+@Serializable
+data class BackupSubTaskDto(
+    val id: String,
+    val taskId: String,
+    val title: String,
+    val isCompleted: Boolean = false,
+    val sortOrder: Int = 0,
+)
+
+@Serializable
 data class BackupPayload(
     val schemaVersion: Int,
     val exportedAtEpochMs: Long,
@@ -130,6 +154,8 @@ data class BackupPayload(
     val pausePeriods: List<BackupPausePeriodDto> = emptyList(),
     val srhiResponses: List<BackupSrhiResponseDto> = emptyList(),
     val campaignStates: List<BackupCampaignStateDto> = emptyList(),
+    val tasks: List<BackupTaskDto> = emptyList(),
+    val subTasks: List<BackupSubTaskDto> = emptyList(),
     val preferences: BackupPreferencesDto? = null,
 )
 
@@ -291,6 +317,28 @@ class SafBackupManager(
                     lastCalibratedDate = it.lastCalibratedDate,
                 )
             },
+            tasks = db.taskDao().getAll().map {
+                BackupTaskDto(
+                    id = it.id,
+                    title = it.title,
+                    notes = it.notes,
+                    linkedHabitId = it.linkedHabitId,
+                    dueDate = it.dueDate,
+                    isCompleted = it.isCompleted,
+                    completedAtEpochMs = it.completedAtEpochMs,
+                    createdAtDate = it.createdAtDate,
+                    damageDealt = it.damageDealt,
+                )
+            },
+            subTasks = db.subTaskDao().getAll().map {
+                BackupSubTaskDto(
+                    id = it.id,
+                    taskId = it.taskId,
+                    title = it.title,
+                    isCompleted = it.isCompleted,
+                    sortOrder = it.sortOrder,
+                )
+            },
             preferences = preferences,
         )
     }
@@ -392,8 +440,32 @@ class SafBackupManager(
                 lastCalibratedDate = it.lastCalibratedDate,
             )
         }
+        val taskEntities = payload.tasks.map {
+            TaskEntity(
+                id = it.id,
+                title = it.title,
+                notes = it.notes,
+                linkedHabitId = it.linkedHabitId,
+                dueDate = it.dueDate,
+                isCompleted = it.isCompleted,
+                completedAtEpochMs = it.completedAtEpochMs,
+                createdAtDate = it.createdAtDate,
+                damageDealt = it.damageDealt,
+            )
+        }
+        val subTaskEntities = payload.subTasks.map {
+            SubTaskEntity(
+                id = it.id,
+                taskId = it.taskId,
+                title = it.title,
+                isCompleted = it.isCompleted,
+                sortOrder = it.sortOrder,
+            )
+        }
 
         db.withTransaction {
+            db.subTaskDao().deleteAll()
+            db.taskDao().deleteAll()
             db.completionEventDao().deleteAll()
             db.scheduleRuleDao().deleteAll()
             db.pausePeriodDao().deleteAll()
@@ -407,12 +479,14 @@ class SafBackupManager(
             db.pausePeriodDao().insertAll(pauseEntities)
             db.srhiResponseDao().insertAll(srhiEntities)
             db.campaignStateDao().insertAll(campaignEntities)
+            db.taskDao().insertAll(taskEntities)
+            db.subTaskDao().insertAll(subTaskEntities)
         }
     }
 
     companion object {
         const val MIN_SUPPORTED_SCHEMA_VERSION = 1
-        const val SUPPORTED_SCHEMA_VERSION = 2
+        const val SUPPORTED_SCHEMA_VERSION = 3
 
         private val parser = Json {
             ignoreUnknownKeys = true
@@ -556,6 +630,32 @@ class SafBackupManager(
                 }
                 if (campaign.bossMaxHp < 1) {
                     return BackupValidationResult.Invalid("Campaign ${campaign.campaignId} has invalid bossMaxHp.")
+                }
+            }
+
+            val taskIds = mutableSetOf<String>()
+            for (task in payload.tasks) {
+                if (task.id.isBlank()) return BackupValidationResult.Invalid("Task has an empty id.")
+                if (task.title.isBlank()) return BackupValidationResult.Invalid("Task ${task.id} has an empty title.")
+                if (!taskIds.add(task.id)) return BackupValidationResult.Invalid("Duplicate task id: ${task.id}.")
+                if (task.linkedHabitId != null && task.linkedHabitId !in habitIds) {
+                    return BackupValidationResult.Invalid("Task ${task.id} references unknown habit ${task.linkedHabitId}.")
+                }
+                if (!isValidIsoDate(task.createdAtDate)) {
+                    return BackupValidationResult.Invalid("Task ${task.id} has invalid createdAtDate.")
+                }
+                if (task.dueDate != null && !isValidIsoDate(task.dueDate)) {
+                    return BackupValidationResult.Invalid("Task ${task.id} has invalid dueDate.")
+                }
+            }
+
+            val subTaskIds = mutableSetOf<String>()
+            for (subTask in payload.subTasks) {
+                if (subTask.id.isBlank()) return BackupValidationResult.Invalid("Sub-task has an empty id.")
+                if (subTask.title.isBlank()) return BackupValidationResult.Invalid("Sub-task ${subTask.id} has an empty title.")
+                if (!subTaskIds.add(subTask.id)) return BackupValidationResult.Invalid("Duplicate sub-task id: ${subTask.id}.")
+                if (subTask.taskId !in taskIds) {
+                    return BackupValidationResult.Invalid("Sub-task ${subTask.id} references unknown task ${subTask.taskId}.")
                 }
             }
 

@@ -1,72 +1,53 @@
-<p align="center">
-  <img src="app/src/main/res/drawable-nodpi/habital_emblem.jpg" width="128" alt="Habital emblem" />
-</p>
-
-<h1 align="center">Habital</h1>
+# Habital
 
 <p align="center">
-  A private, offline, single-player Android habit tracker with flexible scheduling, habit-science analytics, and story-driven progression.
+  <img src="app/src/main/res/drawable-nodpi/world_banner.jpg" alt="Habital expedition banner" width="100%" />
 </p>
 
 <p align="center">
-  <a href="https://github.com/PradyMan4869/Habital/releases/latest">
-    <img src="https://img.shields.io/badge/Download-Latest%20APK-1A7F64?style=for-the-badge&logo=android&logoColor=white" alt="Download Latest APK" />
-  </a>
-  <img src="https://img.shields.io/badge/Android-5.0%2B%20(API%2021)-2B9E8F?style=for-the-badge&logo=android&logoColor=white" alt="Android 5.0+" />
-  <img src="https://img.shields.io/badge/Internet-None-455A64?style=for-the-badge" alt="No Internet Permission" />
+  <img src="app/src/main/res/drawable-nodpi/habital_emblem.jpg" alt="Habital emblem" width="96" />
 </p>
 
----
+Habital is an offline, single-player Android habit tracker built with Jetpack Compose and Room. It has no `INTERNET` permission, no accounts, no ads, and no telemetry.
 
-Habital keeps habit tracking honest, quiet, and yours alone. No internet permission, no accounts, no subscriptions, and no social leaderboards. Every check-in stays on your phone and tablet.
+## Features (v1.4.0)
 
-**[Download the latest APK →](https://github.com/PradyMan4869/Habital/releases/latest)**
+- **Flexible Scheduling:** Daily, every `N` days (floating or fixed), monthly day (keeps day 29/30/31 anchors across short months), and weekly/monthly quotas (calendar Mon-Sun or rolling 7 days).
+- **Upcoming & Early Completion:** Collapsible Upcoming list with countdown labels. `EVERY_N_DAYS` habits due tomorrow can be logged early for `0.85x` damage.
+- **Honest Logging:** Hard `00:00` local-midnight cutoff with today-only check-ins and same-day undo.
+- **Tasks, Sub-tasks & Boss Seals:**
+  - Linked tasks cast a **Boss Seal** (`0 dmg`) if left incomplete on or past their due date. Completing the task lifts the seal.
+  - Standalone tasks act as **Boss Minions** and deal bonus damage scaled by completed sub-tasks.
+- **Annual Expeditions & Trophy Hall:** Spoiler-free story campaigns culminating on December 20, plus a late-December prologue. Earned boss trophies stay unlocked across years.
+- **Cosmetic Hero Wardrobe:** Choose a class and unlock 12 cosmetic gear pieces via streaks. Equipment never skews habit damage.
+- **Habit Science & Local Analytics:** 4-item SRBAI and 12-item SRHI automaticity scoring, 53-week contribution heatmap, smoothed 24-hour completion curve, opportunity-normalized day-of-week bars, and damage-by-habit totals.
+- **Local Reminders:** Doze-friendly `AlarmManager.setAndAllowWhileIdle` alarms with `BOOT_COMPLETED` recovery and a built-in Test Notification button.
+- **Offline Ambient Audio:** 8 real-time procedural PCM channels (`Rain`, `Wind`, `Campfire`, `Night Crickets`, `Soft Waves`, `Distant Thunder`, `Mountain Stream`, `Soft Chimes`) with 6 presets and 0 KB of bundled audio files.
+- **Manual Backup & QR Sync:** SAF JSON export/import with atomic validation, smart merge, and animated offline QR sync (optional `CAMERA` permission).
+- **Offline AI Agent Bridge:** Copy a local snapshot to any external AI tool and import validated `habital_agent_v1` command batches after human preview. See [docs/AGENT_BRIDGE.md](docs/AGENT_BRIDGE.md).
 
-## Highlights
+## Privacy & Permissions
 
-- **Flexible scheduling:** Daily, every `N` days (floating or fixed), monthly day (clamped for short months and leap years), `X` times per week (calendar Mon–Sun or rolling 7 days), and `X` times per month.
-- **Three habit types:** Standard **Yes / No** habits, **Numeric** targets (proportional damage — e.g. `6,000 / 8,000` steps scores `75%`), and **Bad habits** with escalating clean-streak damage (caps at `10`) and reset on slip.
-- **Categories & personalization:** Choose from 16 icons, 12 colors, and weighted categories (`Study`, `Exercise`, `Health`, `Mindfulness`, `Finance`, `Creative`, `General`).
-- **RPG progression without bloat:** Create your traveler (`Scout`, `Scholar`, or `Warden`), unlock equipment over time (days `7`, `21`, `45`, `90`), earn local achievements, and progress through annual campaigns culminating on December 20.
-- **Balanced damage & recovery:** Sublinear interval scaling rewards longer-gap habits fairly. Missing a day softens the next hit to a bounded floor (`0.50x`) instead of wiping progress to zero.
-- **Honest logging:** Strict `00:00` local midnight cutoff. Past dates are read-only, with same-day undo for accidental taps.
-- **Habit-science tracking:** Low-friction 4-item SRBAI check-ins and an optional 12-item SRHI questionnaire scored `0–100%`.
-- **Local analytics:** 53-week contribution heatmap, smoothed 24-hour time-of-day curve, opportunity-normalized day-of-week bar chart, and damage-by-habit totals.
-- **Offline QR sync + Smart Merge:** Sync phone and tablet using high-density QR codes (with looping multi-frame fallback). Smart Merge combines both devices, keeps the higher damage on same-day conflicts, and upgrades false miss penalties upward.
-- **Manual JSON backups:** Export and import `schemaVersion: 1/2` backups via Android's Storage Access Framework. Imports validate in memory and commit atomically.
-- **Phone & tablet layouts:** Bottom bar on phones (`< 600dp`), navigation rail on medium screens (`600–839dp`), and two-pane layouts on tablets (`>= 840dp`).
-- **Light & dark themes:** Material 3 palette following system theme or manual toggle.
+- **Zero `INTERNET` permission.**
+- `POST_NOTIFICATIONS` (optional, for local reminders).
+- `RECEIVE_BOOT_COMPLETED` (reschedules local reminders after reboot).
+- `CAMERA` (optional, `required="false"`, for offline QR sync only).
 
-## Permissions
+## Tech Stack
 
-| Permission | Required | Purpose |
-| --- | --- | --- |
-| `POST_NOTIFICATIONS` | Optional | Inexact local reminders via `WorkManager` |
-| `CAMERA` | Optional (`required="false"`) | Scanning QR codes for offline sync (sending needs no permission) |
-| `INTERNET` | **Not declared** | Habital is 100% offline |
+- Kotlin, Jetpack Compose, Material 3 (Light & Dark themes, adaptive phone/tablet layouts)
+- Room (`schemaVersion = 3`, lossless migrations `1 -> 2 -> 3`)
+- DataStore Preferences
+- CameraX + pure-Java ZXing (`com.google.zxing:core`) for offline QR sync
+- `minSdk = 21` (core library desugaring for `java.time`), `compileSdk = 35`, `targetSdk = 35`
 
-## Install on a Device
+## Demo Media
 
-1. Open the [latest GitHub Release](https://github.com/PradyMan4869/Habital/releases/latest) on your Android phone or tablet (sign in to GitHub if the repo is private).
-2. Download `app-debug.apk` and open it to install (allow "Install unknown apps" if prompted).
-3. Updating over an older version preserves all existing progress automatically via Room migration (`MIGRATION_1_2`).
-
-Or install over USB:
-
-```powershell
-android run --apks="app\build\outputs\apk\debug\app-debug.apk"
-```
+Drop screenshots or short video clips into `docs/media/` to display them here.
 
 ## Build & Test
 
-Requires JDK 17 and Android SDK API 35 (`compileSdk = 35`, `targetSdk = 35`, `minSdk = 21`).
-
-```powershell
-.\gradlew.bat testDebugUnitTest
-.\gradlew.bat assembleDebug
+```bash
+./gradlew testDebugUnitTest
+./gradlew assembleDebug
 ```
-
-## Docs
-
-- [concepts_brief.md](concepts_brief.md) — brainstorm summary and scope decisions
-- [design_draft.md](design_draft.md) — architecture, formulas, and data model

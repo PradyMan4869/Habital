@@ -1,0 +1,79 @@
+{
+  "campaignId": "expedition_2028",
+  "title": "The Glass Sea Voyage",
+  "accentHex": "#2B6CB0",
+  "isPrologue": false,
+  "startDate": "2028-01-01",
+  "endDate": "2028-12-20",
+  "worldIntro": "Beyond Ashpeak's northern slope drops the wide basin of the Glass Sea. Chains of chalk atolls, submerged canal gates, and cliffside bell towers connect six coastal harbors that have kept quiet since the last storm season. Charts drawn by older crews mark safe channels only for travelers who hold a steady heading.",
+  "whyWeJourney": "Deep below the outer strait, the Tide Leviathan coils around the central lighthouse anchor and drags trade lanes off course. No single gust or sprint crosses an inland sea. You set sail on January 1 to relight each harbor tower and calm the strait before December 20.",
+  "boss": {
+    "name": "Tide Leviathan",
+    "archetype": "Abyssal Serpent",
+    "enemyProfile": "An armored sea serpent wrapped in rusted anchor chains and barnacled coral plates. It waits beneath flat water for travelers to drift off course. Steady daily navigation strips away its shell and breaks the pull on the central bell tower.",
+    "introLore": "From the northern cliff stairs of Ashpeak, silver water stretches to the horizon. Rings of white foam trace the outer reef where the Tide Leviathan sleeps beneath the lighthouse. Cross all six harbor stretches before December 20 to open the sea lane.",
+    "defeatLore": "The anchor chains slip free and sink softly into the blue channel. The Leviathan uncoils and disappears past the outer shelf. Steady lantern light sweeps across calm water as every harbor rings its return bell."
+  },
+  "chapters": [
+    {
+      "id": "exp_2028_c1",
+      "order": 1,
+      "title": "Chalk Pier",
+      "landmark": "South Harbor",
+      "hpThresholdRatio": 0.0,
+      "loreText": "You launch a cedar skiff from the dry steps of South Harbor. Fresh paint marks the hull, and the harbor keeper hands you a folded brass sextant. Early mornings stay calm inside the breakwater while you learn the rhythm of the oars.",
+      "miniBossName": "Barnacle Crab",
+      "miniBossArchetype": "Reef Shell"
+    },
+    {
+      "id": "exp_2028_c2",
+      "order": 2,
+      "title": "Mirror Shallows",
+      "landmark": "Salt Flats",
+      "hpThresholdRatio": 0.17,
+      "loreText": "Clear water glides only an oar's depth over pale sandbars. Old stone markers lean above the tide line, showing where barge crews once moored at noon. Keeping a steady line saves energy before the wind picks up.",
+      "miniBossName": "Mirror Eel",
+      "miniBossArchetype": "Tide Striker"
+    },
+    {
+      "id": "exp_2028_c3",
+      "order": 3,
+      "title": "Sunken Lock",
+      "landmark": "Canal Gate",
+      "hpThresholdRatio": 0.34,
+      "loreText": "Weathered oak lock gates rise between two limestone walls. Moss coats the iron winches, yet the counterweights still answer careful turns. You open the channel slowly and watch clear water level out ahead.",
+      "miniBossName": "Lock Golem",
+      "miniBossArchetype": "Canal Guard"
+    },
+    {
+      "id": "exp_2028_c4",
+      "order": 4,
+      "title": "Lantern Atoll",
+      "landmark": "Ring Reef",
+      "hpThresholdRatio": 0.52,
+      "loreText": "A ring of pine-topped islands shelters a quiet turquoise lagoon. Former crews left neatly stacked driftwood and dry wick oil inside the stone boathouse. Half the voyage lies astern, measured one honest day at a time.",
+      "miniBossName": "Squall Gull",
+      "miniBossArchetype": "Storm Bird"
+    },
+    {
+      "id": "exp_2028_c5",
+      "order": 5,
+      "title": "Bell Cliff",
+      "landmark": "Watch Headland",
+      "hpThresholdRatio": 0.70,
+      "loreText": "Sheer sea stacks rise beside deep blue currents. Bronze bells sway inside timber frames perched on the ledges, warning ships away from hidden fangs. Your rudder holds true through heavy swell as the beacon tower appears ahead.",
+      "miniBossName": "Chain Diver",
+      "miniBossArchetype": "Iron Brute"
+    },
+    {
+      "id": "exp_2028_c6",
+      "order": 6,
+      "title": "The Lighthouse Strait",
+      "landmark": "Central Beacon",
+      "hpThresholdRatio": 0.86,
+      "loreText": "Towering waves break over the stone seawall around the central lamp. The Tide Leviathan surfaces between the buoys, its dark scales glistening under winter clouds. Hold your course through the final days before December 20 to free the anchor.",
+      "miniBossName": "Maelstrom Drake",
+      "miniBossArchetype": "Sea Wyrm"
+    }
+  ]
+}

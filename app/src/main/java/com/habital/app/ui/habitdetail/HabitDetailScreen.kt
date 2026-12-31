@@ -19,7 +19,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Psychology
@@ -27,11 +29,13 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -63,6 +67,8 @@ import com.habital.app.domain.model.ScheduleRule
 import com.habital.app.domain.model.ScheduleType
 import com.habital.app.domain.model.SrhiInstrument
 import com.habital.app.domain.model.SrhiResponse
+import com.habital.app.domain.model.SubTaskItem
+import com.habital.app.domain.model.TaskItem
 import com.habital.app.domain.model.ThemeMode
 import com.habital.app.ui.theme.HabitIconCatalog
 import com.habital.app.ui.theme.HabitalTheme
@@ -79,6 +85,8 @@ data class HabitDetailUiState(
     val srhiHistory: List<SrhiResponse>,
     val completedCount: Int,
     val totalDamage: Int = 0,
+    val linkedTasks: List<TaskItem> = emptyList(),
+    val subTasksByTask: Map<String, List<SubTaskItem>> = emptyMap(),
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -89,8 +97,14 @@ fun HabitDetailScreen(
     onEditSchedule: () -> Unit,
     onLaunchFullSrhi: () -> Unit,
     onArchive: () -> Unit,
+    onAddLinkedTask: (title: String, dueDate: LocalDate?) -> Unit = { _, _ -> },
+    onToggleTaskCompleted: (taskId: String) -> Unit = {},
+    onDeleteTask: (taskId: String) -> Unit = {},
+    onAddSubTask: (taskId: String, title: String) -> Unit = { _, _ -> },
+    onToggleSubTaskCompleted: (subTaskId: String) -> Unit = {},
 ) {
     var showArchiveConfirm by remember { mutableStateOf(false) }
+    var showAddTaskDialog by remember { mutableStateOf(false) }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -312,6 +326,17 @@ fun HabitDetailScreen(
                 }
             }
 
+            // Linked Tasks (Boss Seal) card
+            LinkedTasksCard(
+                tasks = state.linkedTasks,
+                subTasksByTask = state.subTasksByTask,
+                onAddClick = { showAddTaskDialog = true },
+                onToggleTask = onToggleTaskCompleted,
+                onDeleteTask = onDeleteTask,
+                onAddSubTask = onAddSubTask,
+                onToggleSubTask = onToggleSubTaskCompleted,
+            )
+
             // Read-only past history mini-heatmap
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -374,6 +399,16 @@ fun HabitDetailScreen(
         }
     }
 
+    if (showAddTaskDialog) {
+        AddLinkedTaskDialog(
+            onDismiss = { showAddTaskDialog = false },
+            onSave = { title, dueDate ->
+                showAddTaskDialog = false
+                onAddLinkedTask(title, dueDate)
+            },
+        )
+    }
+
     if (showArchiveConfirm) {
         AlertDialog(
             onDismissRequest = { showArchiveConfirm = false },
@@ -398,6 +433,214 @@ fun HabitDetailScreen(
             },
         )
     }
+}
+
+@Composable
+private fun LinkedTasksCard(
+    tasks: List<TaskItem>,
+    subTasksByTask: Map<String, List<SubTaskItem>>,
+    onAddClick: () -> Unit,
+    onToggleTask: (String) -> Unit,
+    onDeleteTask: (String) -> Unit,
+    onAddSubTask: (taskId: String, title: String) -> Unit,
+    onToggleSubTask: (String) -> Unit,
+) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, HabitalThemeTokens.colors.border),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Linked tasks (Boss Seal)",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                TextButton(onClick = onAddClick) {
+                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Add task")
+                }
+            }
+            Text(
+                text = "Overdue linked tasks seal this habit's damage until done.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (tasks.isEmpty()) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = "No linked tasks yet.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                Spacer(modifier = Modifier.height(10.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    tasks.forEach { task ->
+                        var newSubTaskText by remember(task.id) { mutableStateOf("") }
+                        val subs = subTasksByTask[task.id].orEmpty()
+                        Surface(
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.dp, HabitalThemeTokens.colors.border),
+                        ) {
+                            Column(modifier = Modifier.padding(10.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Checkbox(
+                                        checked = task.isCompleted,
+                                        onCheckedChange = { onToggleTask(task.id) },
+                                    )
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = task.title,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                        )
+                                        task.dueDate?.let { due ->
+                                            val overdue = !task.isCompleted && !LocalDate.now().isBefore(due)
+                                            Text(
+                                                text = if (overdue) "Due $due (sealing damage)" else "Due $due",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = if (overdue) {
+                                                    HabitalThemeTokens.colors.boss
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                                },
+                                            )
+                                        }
+                                    }
+                                    IconButton(
+                                        onClick = { onDeleteTask(task.id) },
+                                        modifier = Modifier.size(32.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Delete,
+                                            contentDescription = "Delete task",
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    }
+                                }
+                                if (subs.isNotEmpty()) {
+                                    Column(modifier = Modifier.padding(start = 28.dp)) {
+                                        subs.forEach { sub ->
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Checkbox(
+                                                    checked = sub.isCompleted,
+                                                    onCheckedChange = { onToggleSubTask(sub.id) },
+                                                )
+                                                Text(
+                                                    text = sub.title,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurface,
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = 12.dp, top = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    OutlinedTextField(
+                                        value = newSubTaskText,
+                                        onValueChange = { newSubTaskText = it },
+                                        placeholder = { Text("Add sub-task") },
+                                        singleLine = true,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    TextButton(
+                                        enabled = newSubTaskText.trim().isNotEmpty(),
+                                        onClick = {
+                                            onAddSubTask(task.id, newSubTaskText.trim())
+                                            newSubTaskText = ""
+                                        },
+                                    ) {
+                                        Text("Add")
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AddLinkedTaskDialog(
+    onDismiss: () -> Unit,
+    onSave: (title: String, dueDate: LocalDate?) -> Unit,
+) {
+    var title by remember { mutableStateOf("") }
+    var useDueDate by remember { mutableStateOf(true) }
+    var dueDate by remember { mutableStateOf(LocalDate.now()) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Add linked task") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    label = { Text("Task title") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Checkbox(
+                        checked = useDueDate,
+                        onCheckedChange = { useDueDate = it },
+                    )
+                    Text("Set due date", style = MaterialTheme.typography.bodyMedium)
+                }
+                if (useDueDate) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        TextButton(onClick = { dueDate = dueDate.minusDays(1) }) { Text("-1d") }
+                        Text(dueDate.toString(), style = MaterialTheme.typography.titleSmall)
+                        TextButton(onClick = { dueDate = dueDate.plusDays(1) }) { Text("+1d") }
+                    }
+                    Text(
+                        text = "If incomplete on or after this date, this habit deals 0 dmg.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                enabled = title.trim().isNotEmpty(),
+                onClick = { onSave(title.trim(), if (useDueDate) dueDate else null) },
+            ) {
+                Text("Add")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        },
+    )
 }
 
 @Composable

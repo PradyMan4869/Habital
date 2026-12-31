@@ -1,5 +1,6 @@
 package com.habital.app.data.local
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -152,4 +153,39 @@ data class CampaignStateEntity(
     val damageDealtTotal: Int,
     val isCompleted: Boolean,
     val lastCalibratedDate: String,
+)
+
+@Entity(tableName = "tasks")
+data class TaskEntity(
+    @PrimaryKey val id: String,
+    val title: String,
+    @ColumnInfo(defaultValue = "''") val notes: String = "",
+    val linkedHabitId: String? = null,
+    val dueDate: String? = null,
+    @ColumnInfo(defaultValue = "0") val isCompleted: Boolean = false,
+    val completedAtEpochMs: Long? = null,
+    val createdAtDate: String,
+    @ColumnInfo(defaultValue = "0") val damageDealt: Int = 0,
+)
+
+@Entity(
+    tableName = "sub_tasks",
+    foreignKeys = [
+        ForeignKey(
+            entity = TaskEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["taskId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [
+        Index(value = ["taskId"]),
+    ],
+)
+data class SubTaskEntity(
+    @PrimaryKey val id: String,
+    val taskId: String,
+    val title: String,
+    @ColumnInfo(defaultValue = "0") val isCompleted: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val sortOrder: Int = 0,
 )

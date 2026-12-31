@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Optional runtime permissions: local reminders and offline QR sync camera. -->
-    <!-- Explicitly NO INTERNET permission: Habital is 100% offline. -->
+    <!-- Optional runtime permissions: local reminders, boot reschedule, and offline QR sync camera. -->
+    <!-- Explicitly NO INTERNET permission and NO SCHEDULE_EXACT_ALARM: Habital is 100% offline. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature
         android:name="android.hardware.camera"
@@ -28,6 +29,18 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <receiver
+            android:name=".data.notifications.ReminderReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".data.notifications.BootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
     </application>
 
 </manifest>

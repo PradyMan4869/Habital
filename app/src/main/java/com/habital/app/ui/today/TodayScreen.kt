@@ -32,8 +32,13 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PauseCircleOutline
 import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.TaskAlt
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -69,9 +74,11 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.habital.app.domain.campaign.DamageCalculator
 import com.habital.app.domain.model.AvatarClass
+import com.habital.app.domain.model.BossSealStatus
 import com.habital.app.domain.model.HabitCategory
 import com.habital.app.domain.model.HabitKind
 import com.habital.app.domain.model.ScheduleRule
+import com.habital.app.domain.model.SubTaskItem
 import com.habital.app.domain.model.ThemeMode
 import com.habital.app.ui.hero.heroDrawableForClass
 import com.habital.app.ui.theme.HabitIconCatalog
@@ -110,6 +117,18 @@ data class TodayHabitUi(
     val recordedValueToday: Double? = null,
     val quotaText: String? = null,
     val activeRule: ScheduleRule? = null,
+    val isEarlyEligible: Boolean = false,
+    val upcomingCountdownLabel: String? = null,
+    val bossSeal: BossSealStatus = BossSealStatus(isSealed = false),
+)
+
+data class TodayTaskUi(
+    val id: String,
+    val title: String,
+    val dueDateLabel: String? = null,
+    val isCompleted: Boolean = false,
+    val minionDamage: Int = 5,
+    val subTasks: List<SubTaskItem> = emptyList(),
 )
 
 data class TodayUiState(
@@ -123,10 +142,12 @@ data class TodayUiState(
     val recoveryHabits: List<TodayHabitUi> = emptyList(),
     val dueHabits: List<TodayHabitUi> = emptyList(),
     val completedHabits: List<TodayHabitUi> = emptyList(),
+    val upcomingHabits: List<TodayHabitUi> = emptyList(),
+    val minionTasks: List<TodayTaskUi> = emptyList(),
     val isLoading: Boolean = false,
 ) {
     val isEmpty: Boolean
-        get() = recoveryHabits.isEmpty() && dueHabits.isEmpty() && completedHabits.isEmpty()
+        get() = recoveryHabits.isEmpty() && dueHabits.isEmpty() && completedHabits.isEmpty() && upcomingHabits.isEmpty() && minionTasks.isEmpty()
 }
 
 @Composable
@@ -139,8 +160,14 @@ fun TodayScreen(
     modifier: Modifier = Modifier,
     onCompleteNumericHabit: ((TodayHabitUi, Double) -> Unit)? = null,
     onLogBadHabit: ((TodayHabitUi, Boolean) -> Unit)? = null,
+    onCompleteEarly: ((TodayHabitUi) -> Unit)? = null,
     onEditHabit: ((String) -> Unit)? = null,
     onDeleteHabit: ((String) -> Unit)? = null,
+    onCreateTask: ((String) -> Unit)? = null,
+    onToggleTask: ((String) -> Unit)? = null,
+    onAddSubTask: ((String, String) -> Unit)? = null,
+    onToggleSubTask: ((String) -> Unit)? = null,
+    onDeleteTask: ((String) -> Unit)? = null,
     rightPane: (@Composable () -> Unit)? = null,
 ) {
     val dueTotal = uiState.recoveryHabits.size + uiState.dueHabits.size + uiState.completedHabits.size
@@ -148,6 +175,8 @@ fun TodayScreen(
     var numericDialogHabit by remember { mutableStateOf<TodayHabitUi?>(null) }
     var actionMenuHabit by remember { mutableStateOf<TodayHabitUi?>(null) }
     var deleteConfirmHabit by remember { mutableStateOf<TodayHabitUi?>(null) }
+    var upcomingExpanded by remember { mutableStateOf(false) }
+    var showAddTaskDialog by remember { mutableStateOf(false) }
 
     val handleToggle: (TodayHabitUi) -> Unit = { habit ->
         if (!habit.isCompletedToday && habit.habitKind == HabitKind.NUMERIC && onCompleteNumericHabit != null) {
@@ -280,6 +309,91 @@ fun TodayScreen(
                             )
                         }
                     }
+
+                    if (uiState.upcomingHabits.isNotEmpty()) {
+                        item(key = "header_upcoming") {
+                            Surface(
+                                onClick = { upcomingExpanded = !upcomingExpanded },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 6.dp),
+                                shape = MaterialTheme.shapes.medium,
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                border = BorderStroke(1.dp, HabitalThemeTokens.colors.border),
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = "Upcoming (${uiState.upcomingHabits.size})",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Icon(
+                                        imageVector = if (upcomingExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                                        contentDescription = if (upcomingExpanded) "Collapse upcoming" else "Expand upcoming",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        }
+                        if (upcomingExpanded) {
+                            items(uiState.upcomingHabits, key = { "up_${it.id}" }) { habit ->
+                                UpcomingHabitRow(
+                                    habit = habit,
+                                    onCompleteEarly = onCompleteEarly?.let { cb -> { cb(habit) } },
+                                    onOpenDetail = { onOpenHabitDetail(habit.id) },
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (onCreateTask != null || uiState.minionTasks.isNotEmpty()) {
+                    item(key = "header_tasks") {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.TaskAlt,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.secondary,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Text(
+                                    text = "Tasks & Minions",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onBackground,
+                                )
+                            }
+                            if (onCreateTask != null) {
+                                TextButton(onClick = { showAddTaskDialog = true }) {
+                                    Text("+ Task")
+                                }
+                            }
+                        }
+                    }
+                    items(uiState.minionTasks, key = { "task_${it.id}" }) { task ->
+                        MinionTaskCard(
+                            task = task,
+                            onToggle = { onToggleTask?.invoke(task.id) },
+                            onAddSubTask = { title -> onAddSubTask?.invoke(task.id, title) },
+                            onToggleSubTask = { subId -> onToggleSubTask?.invoke(subId) },
+                            onDelete = { onDeleteTask?.invoke(task.id) },
+                        )
+                    }
                 }
             }
         }
@@ -409,6 +523,283 @@ fun TodayScreen(
                 }
             },
         )
+    }
+
+    if (showAddTaskDialog && onCreateTask != null) {
+        var newTaskTitle by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { showAddTaskDialog = false },
+            title = { Text("Add minion task") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Standalone tasks deal bonus damage to the active boss when completed.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    OutlinedTextField(
+                        value = newTaskTitle,
+                        onValueChange = { newTaskTitle = it },
+                        label = { Text("Task title") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val trimmed = newTaskTitle.trim()
+                        if (trimmed.isNotEmpty()) {
+                            onCreateTask(trimmed)
+                            showAddTaskDialog = false
+                        }
+                    },
+                    enabled = newTaskTitle.isNotBlank(),
+                ) {
+                    Text("Add")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAddTaskDialog = false }) {
+                    Text("Cancel")
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun UpcomingHabitRow(
+    habit: TodayHabitUi,
+    onCompleteEarly: (() -> Unit)?,
+    onOpenDetail: () -> Unit,
+) {
+    val extended = HabitalThemeTokens.colors
+    val dotColor = parseHabitColor(habit.accentHex, MaterialTheme.colorScheme.primary)
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onOpenDetail),
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        border = BorderStroke(1.dp, extended.border),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Surface(
+                modifier = Modifier.size(32.dp),
+                shape = CircleShape,
+                color = dotColor.copy(alpha = 0.14f),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = HabitIconCatalog.iconFor(habit.iconKey),
+                        contentDescription = null,
+                        tint = dotColor,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+            }
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = habit.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = habit.upcomingCountdownLabel ?: habit.scheduleLabel,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (habit.isEarlyEligible && onCompleteEarly != null) {
+                OutlinedButton(
+                    onClick = onCompleteEarly,
+                    modifier = Modifier.height(34.dp),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                ) {
+                    Text(
+                        text = "Early · 0.85x",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MinionTaskCard(
+    task: TodayTaskUi,
+    onToggle: () -> Unit,
+    onAddSubTask: (String) -> Unit,
+    onToggleSubTask: (String) -> Unit,
+    onDelete: () -> Unit,
+) {
+    val extended = HabitalThemeTokens.colors
+    var expanded by remember { mutableStateOf(false) }
+    var newSubText by remember { mutableStateOf("") }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, extended.border),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .clickable(onClick = onToggle),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Surface(
+                        modifier = Modifier.size(24.dp),
+                        shape = CircleShape,
+                        color = if (task.isCompleted) MaterialTheme.colorScheme.primary else Color.Transparent,
+                        border = BorderStroke(2.dp, if (task.isCompleted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary),
+                    ) {
+                        if (task.isCompleted) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(Icons.Rounded.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
+                            }
+                        }
+                    }
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = task.title,
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            textDecoration = if (task.isCompleted) TextDecoration.LineThrough else TextDecoration.None,
+                        ),
+                        color = if (task.isCompleted) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (task.dueDateLabel != null || task.subTasks.isNotEmpty()) {
+                        val subSummary = if (task.subTasks.isNotEmpty()) {
+                            "${task.subTasks.count { it.isCompleted }}/${task.subTasks.size} sub-tasks"
+                        } else {
+                            null
+                        }
+                        Text(
+                            text = listOfNotNull(task.dueDateLabel, subSummary).joinToString(" · "),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                ) {
+                    Text(
+                        text = "+${task.minionDamage} dmg",
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    )
+                }
+                TextButton(
+                    onClick = { expanded = !expanded },
+                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+                ) {
+                    Icon(
+                        imageVector = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                        contentDescription = if (expanded) "Hide sub-tasks" else "Show sub-tasks",
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+
+            if (expanded) {
+                Column(
+                    modifier = Modifier.padding(start = 42.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    task.subTasks.forEach { sub ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onToggleSubTask(sub.id) },
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(
+                                imageVector = if (sub.isCompleted) Icons.Rounded.Check else Icons.Rounded.Add,
+                                contentDescription = null,
+                                tint = if (sub.isCompleted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Text(
+                                text = sub.title,
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    textDecoration = if (sub.isCompleted) TextDecoration.LineThrough else TextDecoration.None,
+                                ),
+                                color = if (sub.isCompleted) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        OutlinedTextField(
+                            value = newSubText,
+                            onValueChange = { newSubText = it },
+                            placeholder = { Text("Add sub-task") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(
+                            onClick = {
+                                val clean = newSubText.trim()
+                                if (clean.isNotEmpty()) {
+                                    onAddSubTask(clean)
+                                    newSubText = ""
+                                }
+                            },
+                            enabled = newSubText.isNotBlank(),
+                        ) {
+                            Text("Add")
+                        }
+                    }
+                    TextButton(
+                        onClick = onDelete,
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Delete,
+                            contentDescription = null,
+                            tint = extended.boss,
+                            modifier = Modifier.size(15.dp),
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Delete task", style = MaterialTheme.typography.labelSmall, color = extended.boss)
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -812,6 +1203,32 @@ private fun TodayHabitRow(
                         habit.penaltyMultiplier < 0.99
                     ) {
                         PenaltyBadge(multiplier = habit.penaltyMultiplier)
+                    }
+                }
+            }
+
+            if (habit.bossSeal.isSealed) {
+                Surface(
+                    modifier = Modifier.padding(start = 54.dp),
+                    shape = RoundedCornerShape(8.dp),
+                    color = extended.bossContainer,
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Lock,
+                            contentDescription = null,
+                            tint = extended.onBossContainer,
+                            modifier = Modifier.size(13.dp),
+                        )
+                        Text(
+                            text = "Sealed by task: ${habit.bossSeal.blockingTaskTitle ?: "Linked task"} (0 dmg)",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = extended.onBossContainer,
+                        )
                     }
                 }
             }

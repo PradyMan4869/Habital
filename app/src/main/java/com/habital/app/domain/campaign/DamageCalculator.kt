@@ -20,6 +20,7 @@ object DamageCalculator {
     const val EXPONENT: Double = 0.75
     const val MIN_PENALTY_MULTIPLIER: Double = 0.50
     const val MISS_PENALTY_STEP: Double = 0.15
+    const val EARLY_COMPLETION_MULTIPLIER: Double = 0.85
 
     fun effectiveIntervalDays(rule: ScheduleRule): Double = when (rule.type) {
         ScheduleType.DAILY -> 1.0
@@ -59,10 +60,17 @@ object DamageCalculator {
         recordedValue: Double = 1.0,
         cleanStreakDay: Int = 0,
         badHabitMaxDamage: Int = 10,
-        isRelapse: Boolean = false
+        isRelapse: Boolean = false,
+        isEarlyCompletion: Boolean = false,
+        isBossSealed: Boolean = false
     ): DamageResult {
+        if (isBossSealed) {
+            return DamageResult(baseDamage = 0.0, penaltyMultiplier = 0.0, damageDealt = 0)
+        }
+
         val safeCategoryMultiplier = category.damageMultiplier.coerceAtLeast(0.1)
         val safeEquipmentMultiplier = equipmentMultiplier.coerceAtLeast(0.1)
+        val earlyMultiplier = if (isEarlyCompletion) EARLY_COMPLETION_MULTIPLIER else 1.0
 
         return when (habitKind) {
             HabitKind.BAD_HABIT -> {
@@ -70,14 +78,14 @@ object DamageCalculator {
                     DamageResult(baseDamage = 0.0, penaltyMultiplier = 1.0, damageDealt = 0)
                 } else {
                     val base = min(badHabitMaxDamage.coerceAtLeast(1), cleanStreakDay.coerceAtLeast(1)).toDouble()
-                    val dealt = max(1, (base * safeCategoryMultiplier * safeEquipmentMultiplier).roundToInt())
-                    DamageResult(baseDamage = base, penaltyMultiplier = 1.0, damageDealt = dealt)
+                    val dealt = max(1, (base * earlyMultiplier * safeCategoryMultiplier * safeEquipmentMultiplier).roundToInt())
+                    DamageResult(baseDamage = base, penaltyMultiplier = earlyMultiplier, damageDealt = dealt)
                 }
             }
 
             HabitKind.NUMERIC -> {
                 val base = rawDamage(rule)
-                val multiplier = penaltyMultiplier(missedCount)
+                val multiplier = penaltyMultiplier(missedCount) * earlyMultiplier
                 val ratio = if (targetValue > 0.0) (recordedValue / targetValue).coerceIn(0.0, 1.25) else 1.0
                 val dealt = if (ratio <= 0.0) {
                     0
@@ -89,7 +97,7 @@ object DamageCalculator {
 
             HabitKind.BOOLEAN -> {
                 val base = rawDamage(rule)
-                val multiplier = penaltyMultiplier(missedCount)
+                val multiplier = penaltyMultiplier(missedCount) * earlyMultiplier
                 val dealt = max(1, (base * multiplier * safeCategoryMultiplier * safeEquipmentMultiplier).roundToInt())
                 DamageResult(baseDamage = base, penaltyMultiplier = multiplier, damageDealt = dealt)
             }

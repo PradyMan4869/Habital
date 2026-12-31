@@ -50,7 +50,10 @@ import androidx.compose.ui.unit.dp
 import com.habital.app.domain.model.AchievementItem
 import com.habital.app.domain.model.AvatarClass
 import com.habital.app.domain.model.BattleEventType
+import com.habital.app.domain.model.BossTrophy
 import com.habital.app.domain.model.ThemeMode
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import com.habital.app.ui.theme.HabitalTheme
 import com.habital.app.ui.theme.HabitalThemeTokens
 
@@ -104,6 +107,7 @@ data class CampaignUiState(
     val distinctActiveDays: Int = 0,
     val equipmentBonusPercent: Int = 0,
     val equipment: List<EquipmentProgressUi> = emptyList(),
+    val trophies: List<BossTrophy> = emptyList(),
     val achievements: List<AchievementItem> = emptyList(),
     val chapters: List<ChapterTimelineItemUi> = emptyList(),
     val masteryQueue: List<MasteryQueueItemUi> = emptyList(),
@@ -140,6 +144,24 @@ fun CampaignScreen(
                 ) {
                     item(key = "boss_card") {
                         BossCard(uiState = uiState)
+                    }
+                    if (uiState.isCompleted) {
+                        val activeTrophy = uiState.trophies.firstOrNull { it.campaignId == uiState.campaignId }
+                        item(key = "active_trophy_card") {
+                            BossDefeatedTrophyCard(
+                                bossName = uiState.bossName,
+                                campaignTitle = uiState.title,
+                                defeatedDateLabel = activeTrophy?.defeatedDate
+                                    ?.format(DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.getDefault()))
+                                    ?: uiState.endDateLabel,
+                                damageDealt = uiState.damageDealt,
+                            )
+                        }
+                    }
+                    if (uiState.trophies.isNotEmpty()) {
+                        item(key = "hall_of_trophies") {
+                            HallOfTrophiesSection(trophies = uiState.trophies)
+                        }
                     }
                     if (uiState.masteryQueue.isNotEmpty()) {
                         item(key = "mastery_header") {
@@ -208,6 +230,24 @@ fun CampaignScreen(
                 ) {
                     item(key = "boss_card") {
                         BossCard(uiState = uiState)
+                    }
+                    if (uiState.isCompleted) {
+                        val activeTrophy = uiState.trophies.firstOrNull { it.campaignId == uiState.campaignId }
+                        item(key = "active_trophy_card") {
+                            BossDefeatedTrophyCard(
+                                bossName = uiState.bossName,
+                                campaignTitle = uiState.title,
+                                defeatedDateLabel = activeTrophy?.defeatedDate
+                                    ?.format(DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.getDefault()))
+                                    ?: uiState.endDateLabel,
+                                damageDealt = uiState.damageDealt,
+                            )
+                        }
+                    }
+                    if (uiState.trophies.isNotEmpty()) {
+                        item(key = "hall_of_trophies") {
+                            HallOfTrophiesSection(trophies = uiState.trophies)
+                        }
                     }
                     item(key = "traveler_card") {
                         TravelerEquipmentCard(uiState = uiState)
@@ -641,6 +681,148 @@ private fun StoryDossierCard(uiState: CampaignUiState) {
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BossDefeatedTrophyCard(
+    bossName: String,
+    campaignTitle: String,
+    defeatedDateLabel: String,
+    damageDealt: Int,
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.secondary),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Surface(
+                modifier = Modifier.size(48.dp),
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.secondary,
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Rounded.EmojiEvents,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSecondary,
+                        modifier = Modifier.size(26.dp),
+                    )
+                }
+            }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                Text(
+                    text = "Trophy Earned",
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.secondary,
+                )
+                Text(
+                    text = "$bossName defeated",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                )
+                Text(
+                    text = "$campaignTitle · $defeatedDateLabel · $damageDealt dmg",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HallOfTrophiesSection(trophies: List<BossTrophy>) {
+    val dateFmt = DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.getDefault())
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.EmojiEvents,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.secondary,
+                    modifier = Modifier.size(20.dp),
+                )
+                Text(
+                    text = "Hall of Trophies",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+            }
+            Text(
+                text = "${trophies.size}",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
+        trophies.forEach { trophy ->
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.medium,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.5f)),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.EmojiEvents,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.secondary,
+                        modifier = Modifier.size(22.dp),
+                    )
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Text(
+                            text = trophy.bossName,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = "${trophy.campaignTitle} · Defeated ${trophy.defeatedDate.format(dateFmt)}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                    ) {
+                        Text(
+                            text = "${trophy.damageDealt} dmg",
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        )
+                    }
                 }
             }
         }

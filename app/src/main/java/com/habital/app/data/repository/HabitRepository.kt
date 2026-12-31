@@ -13,13 +13,16 @@ import com.habital.app.data.local.HabitalDatabase
 import com.habital.app.data.local.PausePeriodEntity
 import com.habital.app.data.local.ScheduleRuleEntity
 import com.habital.app.data.local.SrhiResponseEntity
+import com.habital.app.data.local.SubTaskEntity
+import com.habital.app.data.local.TaskEntity
 import com.habital.app.data.preferences.UserPreferences
 import com.habital.app.data.preferences.UserPreferencesData
+import com.habital.app.domain.agent.AgentCommandBatch
+import com.habital.app.domain.agent.AgentCommandType
 import com.habital.app.domain.campaign.BossHpCalibrator
 import com.habital.app.domain.campaign.CampaignSelector
 import com.habital.app.domain.campaign.DamageCalculator
 import com.habital.app.domain.campaign.DamageResult
-import com.habital.app.domain.campaign.RpgProgression
 import com.habital.app.domain.model.AvatarClass
 import com.habital.app.domain.model.CampaignDefinition
 import com.habital.app.domain.model.CampaignState
@@ -35,9 +38,12 @@ import com.habital.app.domain.model.ScheduleRule
 import com.habital.app.domain.model.ScheduleType
 import com.habital.app.domain.model.SrhiInstrument
 import com.habital.app.domain.model.SrhiResponse
+import com.habital.app.domain.model.SubTaskItem
+import com.habital.app.domain.model.TaskItem
 import com.habital.app.domain.model.ThemeMode
 import com.habital.app.domain.scheduling.ScheduleEvaluator
 import com.habital.app.domain.srhi.SrhiScorer
+import com.habital.app.domain.tasks.TaskEngine
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -79,6 +85,14 @@ class HabitRepository(
     }
 
     val campaignStates: Flow<List<CampaignState>> = database.campaignStateDao().observeAll().map { rows ->
+        rows.map { it.toDomain() }
+    }
+
+    val tasks: Flow<List<TaskItem>> = database.taskDao().observeAll().map { rows ->
+        rows.map { it.toDomain() }
+    }
+
+    val subTasks: Flow<List<SubTaskItem>> = database.subTaskDao().observeAll().map { rows ->
         rows.map { it.toDomain() }
     }
 
@@ -259,6 +273,7 @@ class HabitRepository(
     suspend fun deleteHabit(habitId: String) {
         val today = currentLogicalDate()
         database.withTransaction {
+            database.taskDao().deleteByLinkedHabitId(habitId)
             database.completionEventDao().deleteByHabitId(habitId)
             database.scheduleRuleDao().deleteByHabitId(habitId)
             database.pausePeriodDao().deleteByHabitId(habitId)
@@ -266,14 +281,24 @@ class HabitRepository(
             database.habitDao().deleteById(habitId)
 
             val remainingEvents = database.completionEventDao().getAll()
+            val remainingTasks = database.taskDao().getAll()
             val states = database.campaignStateDao().getAll()
             for (state in states) {
                 val start = LocalDate.parse(state.startDate)
                 val end = LocalDate.parse(state.endDate)
-                val recomputedDamage = remainingEvents.sumOf { evt ->
+                val eventDamage = remainingEvents.sumOf { evt ->
                     val date = LocalDate.parse(evt.logicalDate)
                     if (!date.isBefore(start) && !date.isAfter(end)) evt.damageDealt else 0
                 }
+                val minionDamage = remainingTasks.sumOf { task ->
+                    if (task.isCompleted && task.linkedHabitId == null) {
+                        val date = LocalDate.parse(task.createdAtDate)
+                        if (!date.isBefore(start) && !date.isAfter(end)) task.damageDealt else 0
+                    } else {
+                        0
+                    }
+                }
+                val recomputedDamage = eventDamage + minionDamage
                 database.campaignStateDao().upsert(
                     state.copy(
                         damageDealtTotal = recomputedDamage,
@@ -308,6 +333,8 @@ class HabitRepository(
 
     suspend fun deleteAllLocalData() {
         database.withTransaction {
+            database.subTaskDao().deleteAll()
+            database.taskDao().deleteAll()
             database.completionEventDao().deleteAll()
             database.scheduleRuleDao().deleteAll()
             database.pausePeriodDao().deleteAll()
@@ -363,6 +390,10 @@ class HabitRepository(
             0
         }
 
+        val allTasks = database.taskDao().getAll().map { it.toDomain() }
+        val sealStatus = TaskEngine.evaluateBossSeal(habitId, today, allTasks)
+        val isEarly = !dueStatus.isDue && dueStatus.isEarlyEligible
+
         val damage = DamageCalculator.calculate(
             rule = activeRule,
             missedCount = dueStatus.missedCount,
@@ -374,6 +405,8 @@ class HabitRepository(
             cleanStreakDay = cleanStreakDay,
             badHabitMaxDamage = habit.badHabitMaxDamage,
             isRelapse = isRelapse,
+            isEarlyCompletion = isEarly,
+            isBossSealed = sealStatus.isSealed,
         )
 
         val now = Instant.now()
@@ -536,7 +569,279 @@ class HabitRepository(
         userPreferences.setEquippedGear(slot, gearId)
     }
 
-    suspend fun exportBackupJson(appVersion: String = "1.2.0"): String {
+    suspend fun setEquippedGear(slot: EquipmentSlot, gearId: String) {
+        userPreferences.setEquippedGear(slot, gearId)
+    }
+
+    suspend fun createTask(
+        title: String,
+        notes: String = "",
+        linkedHabitId: String? = null,
+        dueDate: LocalDate? = null,
+    ): TaskItem {
+        val today = currentLogicalDate()
+        val entity = TaskEntity(
+            id = UUID.randomUUID().toString(),
+            title = title.trim(),
+            notes = notes.trim(),
+            linkedHabitId = linkedHabitId?.takeIf { it.isNotBlank() },
+            dueDate = dueDate?.toString(),
+            isCompleted = false,
+            completedAtEpochMs = null,
+            createdAtDate = today.toString(),
+            damageDealt = 0,
+        )
+        database.taskDao().upsert(entity)
+        return entity.toDomain()
+    }
+
+    suspend fun toggleTaskCompleted(taskId: String): Int {
+        val existing = database.taskDao().getById(taskId) ?: return 0
+        val today = currentLogicalDate()
+        val campaign = ensureActiveCampaignInitialized(today)
+
+        return if (!existing.isCompleted) {
+            val subTasks = database.subTaskDao().getForTask(taskId).map { it.toDomain() }
+            val dmg = if (existing.linkedHabitId == null) {
+                TaskEngine.minionDamage(subTasks.count { it.isCompleted })
+            } else {
+                0
+            }
+            val updatedTask = existing.copy(
+                isCompleted = true,
+                completedAtEpochMs = System.currentTimeMillis(),
+                damageDealt = dmg,
+            )
+            database.withTransaction {
+                database.taskDao().upsert(updatedTask)
+                if (dmg > 0) {
+                    val newTotal = campaign.damageDealtTotal + dmg
+                    database.campaignStateDao().upsert(
+                        CampaignStateEntity(
+                            campaignId = campaign.campaignId,
+                            year = campaign.year,
+                            isPrologue = campaign.isPrologue,
+                            startDate = campaign.startDate.toString(),
+                            endDate = campaign.endDate.toString(),
+                            bossMaxHp = campaign.bossMaxHp,
+                            damageDealtTotal = newTotal,
+                            isCompleted = newTotal >= campaign.bossMaxHp,
+                            lastCalibratedDate = today.toString(),
+                        ),
+                    )
+                }
+            }
+            dmg
+        } else {
+            val removedDmg = existing.damageDealt
+            val updatedTask = existing.copy(
+                isCompleted = false,
+                completedAtEpochMs = null,
+                damageDealt = 0,
+            )
+            database.withTransaction {
+                database.taskDao().upsert(updatedTask)
+                if (removedDmg > 0) {
+                    val newTotal = (campaign.damageDealtTotal - removedDmg).coerceAtLeast(0)
+                    database.campaignStateDao().upsert(
+                        CampaignStateEntity(
+                            campaignId = campaign.campaignId,
+                            year = campaign.year,
+                            isPrologue = campaign.isPrologue,
+                            startDate = campaign.startDate.toString(),
+                            endDate = campaign.endDate.toString(),
+                            bossMaxHp = campaign.bossMaxHp,
+                            damageDealtTotal = newTotal,
+                            isCompleted = newTotal >= campaign.bossMaxHp,
+                            lastCalibratedDate = today.toString(),
+                        ),
+                    )
+                }
+            }
+            -removedDmg
+        }
+    }
+
+    suspend fun deleteTask(taskId: String) {
+        val existing = database.taskDao().getById(taskId) ?: return
+        val today = currentLogicalDate()
+        val campaign = ensureActiveCampaignInitialized(today)
+        database.withTransaction {
+            database.subTaskDao().deleteByTaskId(taskId)
+            database.taskDao().deleteById(taskId)
+            if (existing.isCompleted && existing.damageDealt > 0) {
+                val newTotal = (campaign.damageDealtTotal - existing.damageDealt).coerceAtLeast(0)
+                database.campaignStateDao().upsert(
+                    CampaignStateEntity(
+                        campaignId = campaign.campaignId,
+                        year = campaign.year,
+                        isPrologue = campaign.isPrologue,
+                        startDate = campaign.startDate.toString(),
+                        endDate = campaign.endDate.toString(),
+                        bossMaxHp = campaign.bossMaxHp,
+                        damageDealtTotal = newTotal,
+                        isCompleted = newTotal >= campaign.bossMaxHp,
+                        lastCalibratedDate = today.toString(),
+                    ),
+                )
+            }
+        }
+    }
+
+    suspend fun addSubTask(taskId: String, title: String): SubTaskItem {
+        val existing = database.subTaskDao().getForTask(taskId)
+        val nextOrder = (existing.maxOfOrNull { it.sortOrder } ?: -1) + 1
+        val entity = SubTaskEntity(
+            id = UUID.randomUUID().toString(),
+            taskId = taskId,
+            title = title.trim(),
+            isCompleted = false,
+            sortOrder = nextOrder,
+        )
+        database.subTaskDao().upsert(entity)
+        return entity.toDomain()
+    }
+
+    suspend fun toggleSubTaskCompleted(subTaskId: String) {
+        val existing = database.subTaskDao().getById(subTaskId) ?: return
+        database.subTaskDao().upsert(existing.copy(isCompleted = !existing.isCompleted))
+    }
+
+    suspend fun deleteSubTask(subTaskId: String) {
+        database.subTaskDao().deleteById(subTaskId)
+    }
+
+    suspend fun applyAgentCommandBatch(batch: AgentCommandBatch): Int {
+        val today = currentLogicalDate()
+        var appliedCount = 0
+
+        database.withTransaction {
+            val allHabits = database.habitDao().getAll().toMutableList()
+            val allTasks = database.taskDao().getAll().toMutableList()
+
+            for (action in batch.actions) {
+                when (action.type) {
+                    AgentCommandType.CREATE_HABIT -> {
+                        val title = action.title.trim()
+                        if (title.isEmpty()) continue
+                        val habitId = UUID.randomUUID().toString()
+                        val sortOrder = (allHabits.maxOfOrNull { it.sortOrder } ?: -1) + 1
+                        val category = action.category
+                        val kind = action.habitKind
+                        val scheduleType = action.scheduleType
+                        val desc = action.description.ifBlank { action.notes }.trim()
+                        val habitEntity = HabitEntity(
+                            id = habitId,
+                            title = title,
+                            description = desc,
+                            categoryColorHex = "#1A7F64",
+                            iconKey = "leaf",
+                            isArchived = false,
+                            createdAtDate = today.toString(),
+                            reminderHour = null,
+                            reminderMinute = null,
+                            sortOrder = sortOrder,
+                            habitKind = kind.name,
+                            category = category.name,
+                            targetValue = action.targetValue.coerceAtLeast(0.0),
+                            unitLabel = action.unitLabel.trim(),
+                            badHabitMaxDamage = 10,
+                        )
+                        val ruleEntity = ScheduleRuleEntity(
+                            id = UUID.randomUUID().toString(),
+                            habitId = habitId,
+                            version = 1,
+                            effectiveFromDate = today.toString(),
+                            type = scheduleType.name,
+                            intervalDays = action.intervalDays,
+                            intervalAnchorMode = if (scheduleType == ScheduleType.EVERY_N_DAYS) {
+                                IntervalAnchorMode.FLOATING.name
+                            } else {
+                                null
+                            },
+                            anchorDate = today.toString(),
+                            monthlyAnchorDay = if (scheduleType == ScheduleType.MONTHLY_DAY) today.dayOfMonth else null,
+                            quotaTarget = action.quotaTarget,
+                            quotaWindowMode = if (scheduleType == ScheduleType.WEEKLY_QUOTA) {
+                                QuotaWindowMode.CALENDAR.name
+                            } else {
+                                null
+                            },
+                        )
+                        database.habitDao().insert(habitEntity)
+                        database.scheduleRuleDao().insert(ruleEntity)
+                        allHabits.add(habitEntity)
+                        appliedCount += 1
+                    }
+
+                    AgentCommandType.CREATE_TASK -> {
+                        val title = action.title.trim()
+                        if (title.isEmpty()) continue
+                        val linkedId = action.linkedHabitId?.takeIf { id ->
+                            allHabits.any { it.id == id }
+                        }
+                        val taskId = UUID.randomUUID().toString()
+                        val entity = TaskEntity(
+                            id = taskId,
+                            title = title,
+                            notes = action.notes.trim(),
+                            linkedHabitId = linkedId,
+                            dueDate = action.dueDate?.toString(),
+                            isCompleted = false,
+                            completedAtEpochMs = null,
+                            createdAtDate = today.toString(),
+                            damageDealt = 0,
+                        )
+                        database.taskDao().upsert(entity)
+                        allTasks.add(entity)
+                        appliedCount += 1
+                    }
+
+                    AgentCommandType.ADD_SUBTASK -> {
+                        val title = action.title.trim()
+                        if (title.isEmpty()) continue
+                        val targetTaskId = action.taskId?.takeIf { id ->
+                            allTasks.any { it.id == id }
+                        } ?: continue
+                        val existingSubs = database.subTaskDao().getForTask(targetTaskId)
+                        val nextOrder = (existingSubs.maxOfOrNull { it.sortOrder } ?: -1) + 1
+                        database.subTaskDao().upsert(
+                            SubTaskEntity(
+                                id = UUID.randomUUID().toString(),
+                                taskId = targetTaskId,
+                                title = title,
+                                isCompleted = false,
+                                sortOrder = nextOrder,
+                            ),
+                        )
+                        appliedCount += 1
+                    }
+
+                    AgentCommandType.COMPLETE_TASK -> {
+                        val targetTask = action.taskId?.let { id ->
+                            allTasks.firstOrNull { it.id == id }
+                        } ?: continue
+                        if (!targetTask.isCompleted) {
+                            database.taskDao().upsert(
+                                targetTask.copy(
+                                    isCompleted = true,
+                                    completedAtEpochMs = System.currentTimeMillis(),
+                                ),
+                            )
+                            appliedCount += 1
+                        }
+                    }
+                }
+            }
+        }
+
+        if (appliedCount > 0) {
+            recalibrateBossHp(today)
+        }
+        return appliedCount
+    }
+
+    suspend fun exportBackupJson(appVersion: String = "1.4.0"): String {
         val prefs = userPreferences.preferences.first()
         val payload = backupManager.buildCurrentPayload(
             appVersion = appVersion,
@@ -705,5 +1010,25 @@ class HabitRepository(
         damageDealtTotal = damageDealtTotal,
         isCompleted = isCompleted,
         lastCalibratedDate = LocalDate.parse(lastCalibratedDate),
+    )
+
+    private fun TaskEntity.toDomain(): TaskItem = TaskItem(
+        id = id,
+        title = title,
+        notes = notes,
+        linkedHabitId = linkedHabitId,
+        dueDate = dueDate?.let { LocalDate.parse(it) },
+        isCompleted = isCompleted,
+        completedAtEpochMs = completedAtEpochMs,
+        createdAtDate = LocalDate.parse(createdAtDate),
+        damageDealt = damageDealt,
+    )
+
+    private fun SubTaskEntity.toDomain(): SubTaskItem = SubTaskItem(
+        id = id,
+        taskId = taskId,
+        title = title,
+        isCompleted = isCompleted,
+        sortOrder = sortOrder,
     )
 }

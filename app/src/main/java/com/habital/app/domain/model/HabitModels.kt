@@ -125,7 +125,9 @@ data class CampaignChapter(
     val title: String,
     val landmark: String,
     val hpThresholdRatio: Double,
-    val loreText: String
+    val loreText: String,
+    val miniBossName: String? = null,
+    val miniBossArchetype: String? = null
 )
 
 data class CampaignBoss(
@@ -232,5 +234,41 @@ data class DueStatus(
     val quotaProgress: Int? = null,
     val quotaTarget: Int? = null,
     val activeRule: ScheduleRule? = null,
-    val isPaused: Boolean = false
+    val isPaused: Boolean = false,
+    val isEarlyEligible: Boolean = false
+)
+
+data class TaskItem(
+    val id: String,
+    val title: String,
+    val notes: String = "",
+    val linkedHabitId: String? = null,
+    val dueDate: LocalDate? = null,
+    val isCompleted: Boolean = false,
+    val completedAtEpochMs: Long? = null,
+    val createdAtDate: LocalDate,
+    val damageDealt: Int = 0
+)
+
+data class SubTaskItem(
+    val id: String,
+    val taskId: String,
+    val title: String,
+    val isCompleted: Boolean = false,
+    val sortOrder: Int = 0
+)
+
+data class BossSealStatus(
+    val isSealed: Boolean,
+    val blockingTaskId: String? = null,
+    val blockingTaskTitle: String? = null
+)
+
+data class BossTrophy(
+    val campaignId: String,
+    val bossName: String,
+    val campaignTitle: String,
+    val isPrologue: Boolean,
+    val defeatedDate: LocalDate,
+    val damageDealt: Int
 )

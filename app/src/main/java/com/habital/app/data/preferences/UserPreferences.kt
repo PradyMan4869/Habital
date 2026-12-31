@@ -38,6 +38,9 @@ data class UserPreferencesData(
     val ambientCampfire: Float = 0f,
     val ambientCrickets: Float = 0f,
     val ambientWaves: Float = 0f,
+    val ambientThunder: Float = 0f,
+    val ambientStream: Float = 0f,
+    val ambientChimes: Float = 0f,
 ) {
     fun toAmbientMixState(): AmbientMixState = AmbientMixState(
         enabled = ambientEnabled,
@@ -46,6 +49,9 @@ data class UserPreferencesData(
         campfire = ambientCampfire,
         crickets = ambientCrickets,
         waves = ambientWaves,
+        thunder = ambientThunder,
+        stream = ambientStream,
+        chimes = ambientChimes,
     ).clamped()
 }
 
@@ -75,6 +81,9 @@ class UserPreferences(
             ambientCampfire = (prefs[KEY_AMBIENT_CAMPFIRE] ?: 0f).coerceIn(0f, 1f),
             ambientCrickets = (prefs[KEY_AMBIENT_CRICKETS] ?: 0f).coerceIn(0f, 1f),
             ambientWaves = (prefs[KEY_AMBIENT_WAVES] ?: 0f).coerceIn(0f, 1f),
+            ambientThunder = (prefs[KEY_AMBIENT_THUNDER] ?: 0f).coerceIn(0f, 1f),
+            ambientStream = (prefs[KEY_AMBIENT_STREAM] ?: 0f).coerceIn(0f, 1f),
+            ambientChimes = (prefs[KEY_AMBIENT_CHIMES] ?: 0f).coerceIn(0f, 1f),
         )
     }
 
@@ -148,6 +157,9 @@ class UserPreferences(
             prefs[KEY_AMBIENT_CAMPFIRE] = safe.campfire
             prefs[KEY_AMBIENT_CRICKETS] = safe.crickets
             prefs[KEY_AMBIENT_WAVES] = safe.waves
+            prefs[KEY_AMBIENT_THUNDER] = safe.thunder
+            prefs[KEY_AMBIENT_STREAM] = safe.stream
+            prefs[KEY_AMBIENT_CHIMES] = safe.chimes
         }
     }
 
@@ -181,5 +193,8 @@ class UserPreferences(
         private val KEY_AMBIENT_CAMPFIRE = floatPreferencesKey("ambient_campfire")
         private val KEY_AMBIENT_CRICKETS = floatPreferencesKey("ambient_crickets")
         private val KEY_AMBIENT_WAVES = floatPreferencesKey("ambient_waves")
+        private val KEY_AMBIENT_THUNDER = floatPreferencesKey("ambient_thunder")
+        private val KEY_AMBIENT_STREAM = floatPreferencesKey("ambient_stream")
+        private val KEY_AMBIENT_CHIMES = floatPreferencesKey("ambient_chimes")
     }
 }

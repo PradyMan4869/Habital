@@ -16,8 +16,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         PausePeriodEntity::class,
         SrhiResponseEntity::class,
         CampaignStateEntity::class,
+        TaskEntity::class,
+        SubTaskEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = false,
 )
 @TypeConverters(Converters::class)
@@ -28,10 +30,12 @@ abstract class HabitalDatabase : RoomDatabase() {
     abstract fun pausePeriodDao(): PausePeriodDao
     abstract fun srhiResponseDao(): SrhiResponseDao
     abstract fun campaignStateDao(): CampaignStateDao
+    abstract fun taskDao(): TaskDao
+    abstract fun subTaskDao(): SubTaskDao
 
     companion object {
         const val DATABASE_NAME = "habital.db"
-        const val SCHEMA_VERSION = 2
+        const val SCHEMA_VERSION = 3
 
         val MIGRATION_1_2: Migration = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
@@ -49,13 +53,48 @@ abstract class HabitalDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_2_3: Migration = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `tasks` (
+                        `id` TEXT NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `notes` TEXT NOT NULL DEFAULT '',
+                        `linkedHabitId` TEXT,
+                        `dueDate` TEXT,
+                        `isCompleted` INTEGER NOT NULL DEFAULT 0,
+                        `completedAtEpochMs` INTEGER,
+                        `createdAtDate` TEXT NOT NULL,
+                        `damageDealt` INTEGER NOT NULL DEFAULT 0,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `sub_tasks` (
+                        `id` TEXT NOT NULL,
+                        `taskId` TEXT NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `isCompleted` INTEGER NOT NULL DEFAULT 0,
+                        `sortOrder` INTEGER NOT NULL DEFAULT 0,
+                        PRIMARY KEY(`id`),
+                        FOREIGN KEY(`taskId`) REFERENCES `tasks`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_sub_tasks_taskId` ON `sub_tasks` (`taskId`)")
+            }
+        }
+
         fun create(context: Context): HabitalDatabase =
             Room.databaseBuilder(
                 context.applicationContext,
                 HabitalDatabase::class.java,
                 DATABASE_NAME,
             )
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .build()
     }
 }

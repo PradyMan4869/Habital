@@ -60,6 +60,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.habital.app.BuildConfig
 import com.habital.app.HabitalApplication
 import com.habital.app.data.preferences.UserPreferencesData
+import com.habital.app.domain.agent.AgentBridgeSchema
 import com.habital.app.domain.analytics.AnalyticsEngine
 import com.habital.app.domain.model.SrhiInstrument
 import com.habital.app.domain.scheduling.ScheduleEvaluator
@@ -113,6 +114,8 @@ fun HabitalApp(
     val allEvents by repository.completionEvents.collectAsState(initial = emptyList())
     val allPauses by repository.pausePeriods.collectAsState(initial = emptyList())
     val allSrhi by repository.srhiResponses.collectAsState(initial = emptyList())
+    val allTasks by repository.tasks.collectAsState(initial = emptyList())
+    val allSubTasks by repository.subTasks.collectAsState(initial = emptyList())
 
     val todayViewModel: TodayViewModel = viewModel(factory = TodayViewModel.factory(repository))
     val campaignViewModel: CampaignViewModel = viewModel(factory = CampaignViewModel.factory(repository))
@@ -291,6 +294,17 @@ fun HabitalApp(
                     overlayRoute = null
                     currentTab = HabitalTab.TODAY
                 },
+                onSendTestNotification = {
+                    app.reminderScheduler.sendTestNotificationNow()
+                },
+                agentSnapshotJson = AgentBridgeSchema.formatSnapshotPrompt(
+                    today = today,
+                    habits = allHabits,
+                    tasks = allTasks,
+                ),
+                onApplyAgentBatch = { batch ->
+                    repository.applyAgentCommandBatch(batch)
+                },
             )
         }
 
@@ -315,6 +329,8 @@ fun HabitalApp(
                 val srhiHistory = allSrhi
                     .filter { it.habitId == habit.id }
                     .sortedBy { it.logicalDate }
+                val linkedTasks = allTasks.filter { it.linkedHabitId == habit.id }
+                val subTasksByTask = allSubTasks.groupBy { it.taskId }
 
                 HabitDetailScreen(
                     state = HabitDetailUiState(
@@ -323,6 +339,9 @@ fun HabitalApp(
                         miniHeatmapCells = miniHeatmap,
                         srhiHistory = srhiHistory,
                         completedCount = habitEvents.size,
+                        totalDamage = habitEvents.sumOf { it.damageDealt },
+                        linkedTasks = linkedTasks,
+                        subTasksByTask = subTasksByTask,
                     ),
                     onBack = { overlayRoute = null },
                     onEditSchedule = { editingHabitId = habit.id },
@@ -334,6 +353,28 @@ fun HabitalApp(
                             repository.archiveHabit(habit.id, archived = true)
                             overlayRoute = null
                         }
+                    },
+                    onAddLinkedTask = { title, dueDate ->
+                        scope.launch {
+                            repository.createTask(
+                                title = title,
+                                notes = "",
+                                linkedHabitId = habit.id,
+                                dueDate = dueDate,
+                            )
+                        }
+                    },
+                    onToggleTaskCompleted = { taskId ->
+                        scope.launch { repository.toggleTaskCompleted(taskId) }
+                    },
+                    onDeleteTask = { taskId ->
+                        scope.launch { repository.deleteTask(taskId) }
+                    },
+                    onAddSubTask = { taskId, title ->
+                        scope.launch { repository.addSubTask(taskId, title) }
+                    },
+                    onToggleSubTaskCompleted = { subTaskId ->
+                        scope.launch { repository.toggleSubTaskCompleted(subTaskId) }
                     },
                 )
             }
@@ -451,6 +492,8 @@ fun HabitalApp(
                                                 val srhiHistory = allSrhi
                                                     .filter { it.habitId == detailHabit.id }
                                                     .sortedBy { it.logicalDate }
+                                                val linkedTasks = allTasks.filter { it.linkedHabitId == detailHabit.id }
+                                                val subTasksByTask = allSubTasks.groupBy { it.taskId }
 
                                                 HabitDetailScreen(
                                                     state = HabitDetailUiState(
@@ -459,6 +502,9 @@ fun HabitalApp(
                                                         miniHeatmapCells = miniHeatmap,
                                                         srhiHistory = srhiHistory,
                                                         completedCount = habitEvents.size,
+                                                        totalDamage = habitEvents.sumOf { it.damageDealt },
+                                                        linkedTasks = linkedTasks,
+                                                        subTasksByTask = subTasksByTask,
                                                     ),
                                                     onBack = { selectedExpandedHabitId = null },
                                                     onEditSchedule = { editingHabitId = detailHabit.id },
@@ -470,6 +516,28 @@ fun HabitalApp(
                                                             repository.archiveHabit(detailHabit.id, archived = true)
                                                             selectedExpandedHabitId = null
                                                         }
+                                                    },
+                                                    onAddLinkedTask = { title, dueDate ->
+                                                        scope.launch {
+                                                            repository.createTask(
+                                                                title = title,
+                                                                notes = "",
+                                                                linkedHabitId = detailHabit.id,
+                                                                dueDate = dueDate,
+                                                            )
+                                                        }
+                                                    },
+                                                    onToggleTaskCompleted = { taskId ->
+                                                        scope.launch { repository.toggleTaskCompleted(taskId) }
+                                                    },
+                                                    onDeleteTask = { taskId ->
+                                                        scope.launch { repository.deleteTask(taskId) }
+                                                    },
+                                                    onAddSubTask = { taskId, title ->
+                                                        scope.launch { repository.addSubTask(taskId, title) }
+                                                    },
+                                                    onToggleSubTaskCompleted = { subTaskId ->
+                                                        scope.launch { repository.toggleSubTaskCompleted(subTaskId) }
                                                     },
                                                 )
                                             } else {
@@ -502,6 +570,9 @@ fun HabitalApp(
                                         onLogBadHabit = { habit, isRelapse ->
                                             todayViewModel.logBadHabit(habit, isRelapse)
                                         },
+                                        onCompleteEarly = { habit ->
+                                            todayViewModel.completeEarly(habit)
+                                        },
                                         onEditHabit = { habitId ->
                                             editingHabitId = habitId
                                         },
@@ -513,6 +584,21 @@ fun HabitalApp(
                                                 }
                                                 snackbarHostState.showSnackbar("Habit deleted. Boss HP updated.")
                                             }
+                                        },
+                                        onCreateTask = { title ->
+                                            todayViewModel.createStandaloneTask(title, dueDate = null)
+                                        },
+                                        onToggleTask = { taskId ->
+                                            todayViewModel.toggleTask(taskId)
+                                        },
+                                        onAddSubTask = { taskId, title ->
+                                            todayViewModel.addSubTask(taskId, title)
+                                        },
+                                        onToggleSubTask = { subTaskId ->
+                                            todayViewModel.toggleSubTask(subTaskId)
+                                        },
+                                        onDeleteTask = { taskId ->
+                                            todayViewModel.deleteTask(taskId)
                                         },
                                         onOpenHabitDetail = { habitId ->
                                             if (isExpanded) {

@@ -1,0 +1,79 @@
+{
+  "campaignId": "expedition_2029",
+  "title": "The Crownwood Spire",
+  "accentHex": "#5D9E3F",
+  "isPrologue": false,
+  "startDate": "2029-01-01",
+  "endDate": "2029-12-20",
+  "worldIntro": "On the far shore of the Glass Sea stands Crownwood, an elevated forest plateau held aloft by ancient root bridges and carved limestone arches. Six terrace rings spiral up toward the Canopy Spire, where skywatchers once kept clean water cisterns and sundial maps for all the valleys below.",
+  "whyWeJourney": "Tangled iron vines have choked the upper terraces and stopped the mountain springs from flowing down to the coast. Clearing a plateau built over centuries takes steady care rather than brute haste. You begin the climb on January 1 to restore the spring cisterns before December 20.",
+  "boss": {
+    "name": "Bramble Sovereign",
+    "archetype": "Heartwood Titan",
+    "enemyProfile": "A massive guardian braided from petrified cedar roots and spiked iron briars. It regrows swiftly when ignored, yet every regular day shears back another layer of bark around the spring valve at its chest.",
+    "introLore": "Far above the harbor cliffs, grey canopy mist crowns the highest trees of Crownwood. Deep inside the upper spire, the Bramble Sovereign grips the sluice gate that feeds the southern rivers. Climb all six terrace rings before December 20.",
+    "defeatLore": "The iron briars loosen and curl back into quiet timber. Clear snowmelt pours down the limestone channels, filling every terrace pool in sequence. Below the cliffs, fresh streams brighten the valley roads ahead."
+  },
+  "chapters": [
+    {
+      "id": "exp_2029_c1",
+      "order": 1,
+      "title": "Root Stairs",
+      "landmark": "Lower Gate",
+      "hpThresholdRatio": 0.0,
+      "loreText": "Wide cedar roots curve into natural steps at the base of the cliff. Ferns brush your boots while thin morning sun slips through the tall trunks. You set a calm pace and mark your first notch on the trail post.",
+      "miniBossName": "Thorn Boar",
+      "miniBossArchetype": "Forest Beast"
+    },
+    {
+      "id": "exp_2029_c2",
+      "order": 2,
+      "title": "Moss Cistern",
+      "landmark": "First Terrace",
+      "hpThresholdRatio": 0.17,
+      "loreText": "A wide stone basin sits silent beneath overhanging maples. Dry leaves fill the shallow drains, waiting for steady hands to clear the flow. Water begins to trickle quietly from the first carved spout.",
+      "miniBossName": "Moss Beetle",
+      "miniBossArchetype": "Shell Guard"
+    },
+    {
+      "id": "exp_2029_c3",
+      "order": 3,
+      "title": "Cedar Span",
+      "landmark": "Canopy Bridge",
+      "hpThresholdRatio": 0.34,
+      "loreText": "Twined rope bridges stretch between massive trunks high above the ravine floor. Wind rocks the planks gently, yet sturdy cedar railings steady every crossing. Looking down, you see how far the lower trail now sits behind you.",
+      "miniBossName": "Canopy Stalker",
+      "miniBossArchetype": "Vine Hound"
+    },
+    {
+      "id": "exp_2029_c4",
+      "order": 4,
+      "title": "Hollow Library",
+      "landmark": "Sun Chamber",
+      "hpThresholdRatio": 0.52,
+      "loreText": "Inside a split ancient oak stand cedar shelves lined with weather logs from decades past. Simple notes remind you that no strong season was built in a single week. Dust motes float in warm shafts of afternoon light.",
+      "miniBossName": "Spore Keeper",
+      "miniBossArchetype": "Wood Wraith"
+    },
+    {
+      "id": "exp_2029_c5",
+      "order": 5,
+      "title": "Briar Rampart",
+      "landmark": "Upper Wall",
+      "hpThresholdRatio": 0.70,
+      "loreText": "Thick iron vines weave across the limestone terrace guarding the spire gate. Each calm afternoon cuts a clear footpath deeper through the wall. Beyond the final arch, rushing water echoes faintly behind the stone.",
+      "miniBossName": "Iron Mantis",
+      "miniBossArchetype": "Briar Blade"
+    },
+    {
+      "id": "exp_2029_c6",
+      "order": 6,
+      "title": "The Sky Cistern",
+      "landmark": "Crownwood Spire",
+      "hpThresholdRatio": 0.86,
+      "loreText": "Above the cloud line, cold sunlight strikes the marble reservoir beneath open sky. The Bramble Sovereign braces across the main sluice wheel for one last stand. Keep your daily rhythm before December 20 to release the spring.",
+      "miniBossName": "Heartwood Sentinel",
+      "miniBossArchetype": "Ancient Guard"
+    }
+  ]
+}

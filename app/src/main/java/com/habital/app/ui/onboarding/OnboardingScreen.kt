@@ -266,10 +266,15 @@ private fun WorldPage(
             )
             Text(
                 text = worldIntro.ifBlank {
-                    "Winter storms close the high road every year. Small daily habits light the lanterns that keep the path open."
+                    "Seven stone watchtowers once kept the coastal causeway lit from harbor to high pass. One winter the beacons went dark, one after another. Snow drifted over the arches, and villages stopped hearing from the ridge."
                 },
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = "Nobody sends an army to relight the road. The lanterns only burn for steady hands that keep moving day after day.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
@@ -303,10 +308,15 @@ private fun PurposePage(
             )
             Text(
                 text = whyWeJourney.ifBlank {
-                    "Each finished habit deals damage to the boss ahead. You do not need perfect days. Steady effort clears the pass."
+                    "You set out alone before December 20 with a single pack and a promise. Every finished habit relights a piece of the road and drives back the cold that sealed the causeway."
                 },
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = "You do not need perfect days. A missed check slows your step slightly, and the next completed habit puts you right back on pace.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }

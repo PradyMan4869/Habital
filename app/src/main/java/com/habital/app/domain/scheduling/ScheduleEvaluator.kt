@@ -144,32 +144,49 @@ object ScheduleEvaluator {
                             isDueToday -> today
                             else -> rawDue
                         }
+                        val isEarlyEligible = !isPaused &&
+                            !isCompletedToday &&
+                            !isDueToday &&
+                            interval >= 2L &&
+                            nextDue == today.plusDays(1)
                         DueStatus(
                             isDue = isDueToday,
                             isCompletedToday = isCompletedToday,
                             missedCount = missedCount,
                             nextDueDate = nextDue,
                             activeRule = activeRule,
-                            isPaused = isPaused
+                            isPaused = isPaused,
+                            isEarlyEligible = isEarlyEligible
                         )
                     }
 
                     IntervalAnchorMode.FIXED -> {
                         val daysSinceAnchor = ChronoUnit.DAYS.between(activeRule.anchorDate, today)
                         val scheduledToday = daysSinceAnchor >= 0L && daysSinceAnchor % interval == 0L
-                        val isDueToday = !isPaused && scheduledToday
+                        val yesterday = today.minusDays(1)
+                        val daysSinceAnchorYesterday = ChronoUnit.DAYS.between(activeRule.anchorDate, yesterday)
+                        val fulfilledEarlyYesterday = interval >= 2L &&
+                            yesterday in completionDates &&
+                            (daysSinceAnchorYesterday < 0L || daysSinceAnchorYesterday % interval != 0L)
+                        val isDueToday = !isPaused && scheduledToday && (!fulfilledEarlyYesterday || isCompletedToday)
                         val nextDue = if (isDueToday && !isCompletedToday) {
                             today
                         } else {
                             findNextFixedDueDate(today.plusDays(1), activeRule.anchorDate, interval, habitId, pauses)
                         }
+                        val isEarlyEligible = !isPaused &&
+                            !isCompletedToday &&
+                            !isDueToday &&
+                            interval >= 2L &&
+                            nextDue == today.plusDays(1)
                         DueStatus(
                             isDue = isDueToday,
                             isCompletedToday = isCompletedToday,
                             missedCount = missedCount,
                             nextDueDate = nextDue,
                             activeRule = activeRule,
-                            isPaused = isPaused
+                            isPaused = isPaused,
+                            isEarlyEligible = isEarlyEligible
                         )
                     }
                 }
@@ -291,7 +308,13 @@ object ScheduleEvaluator {
                         )
                         countNonPausedDates(start, today.minusDays(1), habitId, pauses) { date ->
                             val diff = ChronoUnit.DAYS.between(activeRule.anchorDate, date)
-                            diff >= 0L && diff % interval == 0L && date !in completionDates
+                            val isScheduled = diff >= 0L && diff % interval == 0L
+                            val prev = date.minusDays(1)
+                            val prevDiff = ChronoUnit.DAYS.between(activeRule.anchorDate, prev)
+                            val fulfilledEarly = interval >= 2L &&
+                                prev in completionDates &&
+                                (prevDiff < 0L || prevDiff % interval != 0L)
+                            isScheduled && date !in completionDates && !fulfilledEarly
                         }
                     }
                 }

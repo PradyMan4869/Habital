@@ -153,6 +153,21 @@ internal fun AmbientMixerContent(
                 value = state.waves,
                 onValueChange = { onStateChange(state.copy(waves = it, enabled = it > 0f || state.enabled).clamped()) },
             )
+            AmbientSliderRow(
+                label = "Distant Thunder",
+                value = state.thunder,
+                onValueChange = { onStateChange(state.copy(thunder = it, enabled = it > 0f || state.enabled).clamped()) },
+            )
+            AmbientSliderRow(
+                label = "Mountain Stream",
+                value = state.stream,
+                onValueChange = { onStateChange(state.copy(stream = it, enabled = it > 0f || state.enabled).clamped()) },
+            )
+            AmbientSliderRow(
+                label = "Soft Chimes",
+                value = state.chimes,
+                onValueChange = { onStateChange(state.copy(chimes = it, enabled = it > 0f || state.enabled).clamped()) },
+            )
         }
 
         Spacer(modifier = Modifier.height(10.dp))
@@ -185,8 +200,9 @@ private fun AmbientSliderRow(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface,
             )
+            val perceptualPct = (AmbientMixState.perceptualGain(value) * 100f).roundToInt()
             Text(
-                text = "${(value * 100f).roundToInt()}%",
+                text = "${(value * 100f).roundToInt()}% (gain $perceptualPct%)",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

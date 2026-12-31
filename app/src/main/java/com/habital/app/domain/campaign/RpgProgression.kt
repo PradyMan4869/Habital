@@ -2,6 +2,9 @@ package com.habital.app.domain.campaign
 
 import com.habital.app.domain.model.AchievementItem
 import com.habital.app.domain.model.BattleEventType
+import com.habital.app.domain.model.BossTrophy
+import com.habital.app.domain.model.CampaignDefinition
+import com.habital.app.domain.model.CampaignState
 import com.habital.app.domain.model.CompletionEvent
 import com.habital.app.domain.model.CosmeticGear
 import com.habital.app.domain.model.EquipmentItem
@@ -282,20 +285,54 @@ object RpgProgression {
         )
     }
 
+    fun evaluateTrophies(
+        campaigns: List<CampaignState>,
+        definitions: List<CampaignDefinition>
+    ): List<BossTrophy> {
+        val defsById = definitions.associateBy { it.campaignId }
+        return campaigns
+            .filter { it.isCompleted }
+            .map { state ->
+                val def = defsById[state.campaignId]
+                BossTrophy(
+                    campaignId = state.campaignId,
+                    bossName = def?.boss?.name ?: state.campaignId,
+                    campaignTitle = def?.title ?: state.campaignId,
+                    isPrologue = state.isPrologue,
+                    defeatedDate = state.lastCalibratedDate,
+                    damageDealt = state.damageDealtTotal
+                )
+            }
+            .sortedWith(compareByDescending<BossTrophy> { it.defeatedDate }.thenBy { it.campaignId })
+    }
+
     fun evaluateAchievements(
         habits: List<Habit>,
         events: List<CompletionEvent>,
         srhiResponses: List<SrhiResponse>,
         activeDays: Int,
-        chaptersUnlocked: Int
+        chaptersUnlocked: Int,
+        defeatedBossCount: Int = 0,
+        sealedTasksCleared: Int = 0,
+        minionTasksCleared: Int = 0,
+        earlyCompletions: Int = 0
     ): List<AchievementItem> {
         val safeActiveDays = activeDays.coerceAtLeast(0)
         val safeChapters = chaptersUnlocked.coerceAtLeast(0)
+        val safeDefeatedBosses = defeatedBossCount.coerceAtLeast(0)
+        val safeSealed = sealedTasksCleared.coerceAtLeast(0)
+        val safeMinions = minionTasksCleared.coerceAtLeast(0)
+        val safeEarly = earlyCompletions.coerceAtLeast(0)
         val cleanEvents = events.count { !it.isRelapse }
         val totalDamage = events.sumOf { it.damageDealt }
         val bestCleanStreak = events.maxOfOrNull { it.cleanStreakDay } ?: 0
+        val bestStreak = bestStreakDays(events)
         val habitCount = habits.size
         val srhiCount = srhiResponses.size
+        val bestSrhi = srhiResponses.maxOfOrNull { it.normalizedPercent } ?: 0.0
+        val numericHits = events.count { !it.isRelapse && it.recordedValue > 1.0 }
+        val gearUnlocked = unlockedCosmeticGear(bestStreak).size
+        val totalGear = cosmeticGearCatalog.size
 
         return listOf(
             AchievementItem(
@@ -320,11 +357,25 @@ object RpgProgression {
                 progressText = "${safeActiveDays.coerceAtMost(7)} / 7 days"
             ),
             AchievementItem(
+                id = "fortnight_pace",
+                title = "Fortnight Pace",
+                description = "Stay active for 14 distinct days.",
+                isUnlocked = safeActiveDays >= 14,
+                progressText = "${safeActiveDays.coerceAtMost(14)} / 14 days"
+            ),
+            AchievementItem(
                 id = "three_week_pace",
                 title = "Three-Week Pace",
                 description = "Stay active for 21 distinct days.",
                 isUnlocked = safeActiveDays >= 21,
                 progressText = "${safeActiveDays.coerceAtMost(21)} / 21 days"
+            ),
+            AchievementItem(
+                id = "monthly_mark",
+                title = "Monthly Mark",
+                description = "Stay active for 30 distinct days.",
+                isUnlocked = safeActiveDays >= 30,
+                progressText = "${safeActiveDays.coerceAtMost(30)} / 30 days"
             ),
             AchievementItem(
                 id = "high_pass_walker",
@@ -334,11 +385,39 @@ object RpgProgression {
                 progressText = "${safeActiveDays.coerceAtMost(45)} / 45 days"
             ),
             AchievementItem(
+                id = "two_month_march",
+                title = "Two-Month March",
+                description = "Stay active for 60 distinct days.",
+                isUnlocked = safeActiveDays >= 60,
+                progressText = "${safeActiveDays.coerceAtMost(60)} / 60 days"
+            ),
+            AchievementItem(
                 id = "quarter_year",
                 title = "Quarter-Year Pace",
                 description = "Stay active for 90 distinct days.",
                 isUnlocked = safeActiveDays >= 90,
                 progressText = "${safeActiveDays.coerceAtMost(90)} / 90 days"
+            ),
+            AchievementItem(
+                id = "heavy_hitter",
+                title = "Heavy Hitter",
+                description = "Deal 500 total damage.",
+                isUnlocked = totalDamage >= 500,
+                progressText = "${totalDamage.coerceAtMost(500)} / 500 dmg"
+            ),
+            AchievementItem(
+                id = "ridge_breaker",
+                title = "Ridge Breaker",
+                description = "Deal 1500 total damage.",
+                isUnlocked = totalDamage >= 1500,
+                progressText = "${totalDamage.coerceAtMost(1500)} / 1500 dmg"
+            ),
+            AchievementItem(
+                id = "titan_striker",
+                title = "Titan Striker",
+                description = "Deal 5000 total damage.",
+                isUnlocked = totalDamage >= 5000,
+                progressText = "${totalDamage.coerceAtMost(5000)} / 5000 dmg"
             ),
             AchievementItem(
                 id = "self_check",
@@ -348,6 +427,13 @@ object RpgProgression {
                 progressText = "${srhiCount.coerceAtMost(1)} / 1 check"
             ),
             AchievementItem(
+                id = "habit_mastery",
+                title = "Habit Mastery",
+                description = "Reach 75% automaticity on a habit.",
+                isUnlocked = bestSrhi >= 75.0,
+                progressText = "${bestSrhi.roundToInt().coerceAtMost(75)} / 75%"
+            ),
+            AchievementItem(
                 id = "chapter_breaker",
                 title = "Chapter Breaker",
                 description = "Unlock your first campaign chapter.",
@@ -355,11 +441,46 @@ object RpgProgression {
                 progressText = "${safeChapters.coerceAtMost(1)} / 1 chapter"
             ),
             AchievementItem(
-                id = "heavy_hitter",
-                title = "Heavy Hitter",
-                description = "Deal 500 total damage to the boss.",
-                isUnlocked = totalDamage >= 500,
-                progressText = "${totalDamage.coerceAtMost(500)} / 500 dmg"
+                id = "boss_slayer",
+                title = "Boss Slayer",
+                description = "Defeat a campaign boss and earn a trophy.",
+                isUnlocked = safeDefeatedBosses >= 1,
+                progressText = "${safeDefeatedBosses.coerceAtMost(1)} / 1 boss"
+            ),
+            AchievementItem(
+                id = "legend_of_peaks",
+                title = "Legend of the Peaks",
+                description = "Defeat 2 campaign bosses.",
+                isUnlocked = safeDefeatedBosses >= 2,
+                progressText = "${safeDefeatedBosses.coerceAtMost(2)} / 2 bosses"
+            ),
+            AchievementItem(
+                id = "seal_breaker",
+                title = "Seal Breaker",
+                description = "Complete a task linked to a habit.",
+                isUnlocked = safeSealed >= 1,
+                progressText = "${safeSealed.coerceAtMost(1)} / 1 task"
+            ),
+            AchievementItem(
+                id = "minion_hunter",
+                title = "Minion Hunter",
+                description = "Finish 5 standalone minion tasks.",
+                isUnlocked = safeMinions >= 5,
+                progressText = "${safeMinions.coerceAtMost(5)} / 5 tasks"
+            ),
+            AchievementItem(
+                id = "early_bird",
+                title = "Early Bird",
+                description = "Log an interval habit one day early.",
+                isUnlocked = safeEarly >= 1,
+                progressText = "${safeEarly.coerceAtMost(1)} / 1 early log"
+            ),
+            AchievementItem(
+                id = "target_hitter",
+                title = "Target Hitter",
+                description = "Log a numeric habit progress check-in.",
+                isUnlocked = numericHits >= 1,
+                progressText = "${numericHits.coerceAtMost(1)} / 1 log"
             ),
             AchievementItem(
                 id = "clean_week",
@@ -367,6 +488,20 @@ object RpgProgression {
                 description = "Hold a bad habit clean for 7 straight days.",
                 isUnlocked = bestCleanStreak >= 7,
                 progressText = "${bestCleanStreak.coerceAtMost(7)} / 7 days"
+            ),
+            AchievementItem(
+                id = "clean_month",
+                title = "Clean Month",
+                description = "Hold a bad habit clean for 30 straight days.",
+                isUnlocked = bestCleanStreak >= 30,
+                progressText = "${bestCleanStreak.coerceAtMost(30)} / 30 days"
+            ),
+            AchievementItem(
+                id = "full_wardrobe",
+                title = "Full Wardrobe",
+                description = "Unlock all 12 cosmetic gear items.",
+                isUnlocked = gearUnlocked >= totalGear,
+                progressText = "$gearUnlocked / $totalGear items"
             )
         )
     }

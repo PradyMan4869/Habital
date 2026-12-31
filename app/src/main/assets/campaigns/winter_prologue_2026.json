@@ -21,7 +21,9 @@
       "title": "Lanterns on the Wall",
       "landmark": "North Watchtower",
       "hpThresholdRatio": 0.0,
-      "loreText": "You climb the narrow stone stairs above the gatehouse with a tin lantern and chalk logbook. Wind cuts hard across the battlements, and fresh frost coats every rope. Below the wall, the village lamps stay lit as you mark your first watch of the season."
+      "loreText": "You climb the narrow stone stairs above the gatehouse with a tin lantern and chalk logbook. Wind cuts hard across the battlements, and fresh frost coats every rope. Below the wall, the village lamps stay lit as you mark your first watch of the season.",
+      "miniBossName": "Hoar Sentry",
+      "miniBossArchetype": "Ice Automaton"
     },
     {
       "id": "winter_2026_c2",
@@ -29,7 +31,9 @@
       "title": "Cracks in the Gate",
       "landmark": "Iron Portcullis",
       "hpThresholdRatio": 0.45,
-      "loreText": "Day after day, heat from your brazier reaches the frozen iron bars. Long hairlines spread through the Rime Warden's breastplate. Meltwater drips steadily onto the flagstones beneath the arch, revealing the carved trail seal that marks the start of the Ashpeak road."
+      "loreText": "Day after day, heat from your brazier reaches the frozen iron bars. Long hairlines spread through the Rime Warden's breastplate. Meltwater drips steadily onto the flagstones beneath the arch, revealing the carved trail seal that marks the start of the Ashpeak road.",
+      "miniBossName": "Frostlock Hound",
+      "miniBossArchetype": "Winter Construct"
     },
     {
       "id": "winter_2026_c3",
@@ -37,7 +41,9 @@
       "title": "Dawn Over Frostgate",
       "landmark": "Outer Arch",
       "hpThresholdRatio": 0.85,
-      "loreText": "Pale morning light hits the valley rim for the first time all week. The Warden leans heavy on hollow joints, its outer crust falling away in wet sheets. One more steady stretch clears the passage and opens the northern ridge for the full crossing."
+      "loreText": "Pale morning light hits the valley rim for the first time all week. The Warden leans heavy on hollow joints, its outer crust falling away in wet sheets. One more steady stretch clears the passage and opens the northern ridge for the full crossing.",
+      "miniBossName": "Gale Herald",
+      "miniBossArchetype": "Storm Wraith"
     }
   ]
 }

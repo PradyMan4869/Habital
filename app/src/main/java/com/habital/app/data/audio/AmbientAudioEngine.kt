@@ -2,15 +2,19 @@ package com.habital.app.data.audio
 
 import android.media.AudioAttributes
 import android.media.AudioFormat
+import android.media.AudioManager
 import android.media.AudioTrack
+import android.os.Build
 import java.util.Random
 import kotlin.math.PI
 import kotlin.math.sin
+import kotlin.math.tanh
 
 /**
- * Pure-Kotlin offline ambient synthesizer using AudioTrack (API 21+ safe).
- * Adds 0 KB of bundled audio files, requires zero extra permissions, and uses
- * no foreground service or wake locks.
+ * Pure-Kotlin 8-channel offline ambient synthesizer using AudioTrack (API 21+ safe).
+ * Uses a perceptual power curve (slider^2.2), RMS-matched channel calibration, and
+ * a soft tanh limiter. Adds 0 KB of bundled audio files, requires zero permissions,
+ * and uses no foreground service or wake locks.
  */
 class AmbientAudioEngine {
     @Volatile
@@ -60,16 +64,8 @@ class AmbientAudioEngine {
     }
 
     @Suppress("DEPRECATION")
-    private fun renderLoop() {
-        val minBufBytes = AudioTrack.getMinBufferSize(
-            SAMPLE_RATE,
-            AudioFormat.CHANNEL_OUT_MONO,
-            AudioFormat.ENCODING_PCM_16BIT,
-        )
-        val bufferSamples = maxOf(CHUNK_SAMPLES, minBufBytes / 2)
-        val buffer = ShortArray(bufferSamples)
-
-        val track = try {
+    private fun createAudioTrack(bufferBytes: Int): AudioTrack {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             AudioTrack.Builder()
                 .setAudioAttributes(
                     AudioAttributes.Builder()
@@ -84,9 +80,32 @@ class AmbientAudioEngine {
                         .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
                         .build(),
                 )
-                .setBufferSizeInBytes(bufferSamples * 2)
+                .setBufferSizeInBytes(bufferBytes)
                 .setTransferMode(AudioTrack.MODE_STREAM)
                 .build()
+        } else {
+            AudioTrack(
+                AudioManager.STREAM_MUSIC,
+                SAMPLE_RATE,
+                AudioFormat.CHANNEL_OUT_MONO,
+                AudioFormat.ENCODING_PCM_16BIT,
+                bufferBytes,
+                AudioTrack.MODE_STREAM,
+            )
+        }
+    }
+
+    private fun renderLoop() {
+        val minBufBytes = AudioTrack.getMinBufferSize(
+            SAMPLE_RATE,
+            AudioFormat.CHANNEL_OUT_MONO,
+            AudioFormat.ENCODING_PCM_16BIT,
+        )
+        val bufferSamples = maxOf(CHUNK_SAMPLES, minBufBytes / 2)
+        val buffer = ShortArray(bufferSamples)
+
+        val track = try {
+            createAudioTrack(bufferSamples * 2)
         } catch (_: Throwable) {
             running = false
             return
@@ -96,11 +115,28 @@ class AmbientAudioEngine {
         var rainFilter = 0f
         var windFilter = 0f
         var windPhase = 0.0
+        var waveFilter = 0f
         var wavePhase = 0.0
         var fireFilter = 0f
         var crackleTimer = 0
         var cricketPhase = 0.0
         var cricketLfo = 0.0
+
+        // Thunder state: low filtered rumble swells.
+        var thunderFilter = 0f
+        var thunderEnv = 0f
+        var thunderWait = SAMPLE_RATE * 5
+
+        // Stream state: bright babbling brook (band-ish difference of two low-pass filters).
+        var streamLow = 0f
+        var streamHigh = 0f
+        var streamLfo = 0.0
+
+        // Chimes state: sparse pentatonic sine bells with slow exponential decay.
+        var chimePhase = 0.0
+        var chimeFreq = PENTATONIC_HZ[0]
+        var chimeEnv = 0f
+        var chimeWait = SAMPLE_RATE * 3
 
         try {
             track.play()
@@ -108,11 +144,15 @@ class AmbientAudioEngine {
                 val mix = currentMix
                 if (!mix.hasActiveAudio) break
 
-                val rainGain = mix.rain * 0.22f
-                val windGain = mix.wind * 0.30f
-                val fireGain = mix.campfire * 0.28f
-                val cricketGain = mix.crickets * 0.08f
-                val waveGain = mix.waves * 0.26f
+                // Perceptual power curve + RMS-matched calibration per channel.
+                val rainGain = AmbientMixState.perceptualGain(mix.rain) * 0.34f
+                val windGain = AmbientMixState.perceptualGain(mix.wind) * 0.42f
+                val fireGain = AmbientMixState.perceptualGain(mix.campfire) * 0.38f
+                val cricketGain = AmbientMixState.perceptualGain(mix.crickets) * 0.14f
+                val waveGain = AmbientMixState.perceptualGain(mix.waves) * 0.40f
+                val thunderGain = AmbientMixState.perceptualGain(mix.thunder) * 0.58f
+                val streamGain = AmbientMixState.perceptualGain(mix.stream) * 0.30f
+                val chimesGain = AmbientMixState.perceptualGain(mix.chimes) * 0.18f
 
                 for (i in buffer.indices) {
                     var sample = 0f
@@ -158,15 +198,57 @@ class AmbientAudioEngine {
 
                     if (waveGain > 0f) {
                         val white = rng.nextFloat() * 2f - 1f
-                        windFilter += 0.015f * (white - windFilter)
+                        waveFilter += 0.015f * (white - waveFilter)
                         wavePhase += 0.00028
                         val tide = ((sin(wavePhase) + 1.0) * 0.5).toFloat()
                         val shaped = tide * tide
-                        sample += windFilter * waveGain * (0.25f + 0.75f * shaped)
+                        sample += waveFilter * waveGain * (0.25f + 0.75f * shaped)
                     }
 
-                    val clamped = (sample * MASTER_GAIN).coerceIn(-0.95f, 0.95f)
-                    buffer[i] = (clamped * Short.MAX_VALUE).toInt().toShort()
+                    if (thunderGain > 0f) {
+                        if (thunderWait <= 0) {
+                            thunderEnv = 0.85f + rng.nextFloat() * 0.15f
+                            thunderWait = SAMPLE_RATE * (8 + rng.nextInt(14))
+                        } else {
+                            thunderWait--
+                        }
+                        if (thunderEnv > 0.002f) {
+                            val white = rng.nextFloat() * 2f - 1f
+                            thunderFilter += 0.008f * (white - thunderFilter)
+                            sample += thunderFilter * thunderEnv * thunderGain
+                            thunderEnv *= 0.999935f
+                        }
+                    }
+
+                    if (streamGain > 0f) {
+                        val white = rng.nextFloat() * 2f - 1f
+                        streamLow += 0.35f * (white - streamLow)
+                        streamHigh += 0.04f * (white - streamHigh)
+                        streamLfo += 0.0009
+                        val babble = (0.72 + 0.28 * sin(streamLfo)).toFloat()
+                        sample += (streamLow - streamHigh) * babble * streamGain
+                    }
+
+                    if (chimesGain > 0f) {
+                        if (chimeWait <= 0) {
+                            chimeFreq = PENTATONIC_HZ[rng.nextInt(PENTATONIC_HZ.size)]
+                            chimeEnv = 0.9f
+                            chimeWait = SAMPLE_RATE * (3 + rng.nextInt(5))
+                        } else {
+                            chimeWait--
+                        }
+                        if (chimeEnv > 0.001f) {
+                            chimePhase += (2.0 * PI * chimeFreq) / SAMPLE_RATE
+                            val overtone = sin(chimePhase * 2.0) * 0.25
+                            val bell = (sin(chimePhase) + overtone).toFloat()
+                            sample += bell * chimeEnv * chimesGain
+                            chimeEnv *= 0.99986f
+                        }
+                    }
+
+                    // Soft tanh limiter keeps combined channels natural and clipping-free.
+                    val limited = tanh((sample * MASTER_DRIVE).toDouble()).toFloat()
+                    buffer[i] = (limited * Short.MAX_VALUE).toInt().toShort()
                 }
 
                 track.write(buffer, 0, buffer.size)
@@ -188,6 +270,7 @@ class AmbientAudioEngine {
     companion object {
         private const val SAMPLE_RATE = 22050
         private const val CHUNK_SAMPLES = 2048
-        private const val MASTER_GAIN = 0.75f
+        private const val MASTER_DRIVE = 1.15f
+        private val PENTATONIC_HZ = doubleArrayOf(523.25, 587.33, 659.25, 783.99, 880.00, 1046.50)
     }
 }

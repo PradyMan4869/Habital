@@ -159,3 +159,60 @@ interface CampaignStateDao {
     @Query("DELETE FROM campaign_states")
     suspend fun deleteAll()
 }
+
+@Dao
+interface TaskDao {
+    @Query("SELECT * FROM tasks ORDER BY isCompleted ASC, createdAtDate DESC")
+    fun observeAll(): Flow<List<TaskEntity>>
+
+    @Query("SELECT * FROM tasks ORDER BY isCompleted ASC, createdAtDate DESC")
+    suspend fun getAll(): List<TaskEntity>
+
+    @Query("SELECT * FROM tasks WHERE id = :id LIMIT 1")
+    suspend fun getById(id: String): TaskEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entity: TaskEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(entities: List<TaskEntity>)
+
+    @Query("DELETE FROM tasks WHERE id = :id")
+    suspend fun deleteById(id: String): Int
+
+    @Query("DELETE FROM tasks WHERE linkedHabitId = :habitId")
+    suspend fun deleteByLinkedHabitId(habitId: String): Int
+
+    @Query("DELETE FROM tasks")
+    suspend fun deleteAll()
+}
+
+@Dao
+interface SubTaskDao {
+    @Query("SELECT * FROM sub_tasks ORDER BY taskId ASC, sortOrder ASC")
+    fun observeAll(): Flow<List<SubTaskEntity>>
+
+    @Query("SELECT * FROM sub_tasks ORDER BY taskId ASC, sortOrder ASC")
+    suspend fun getAll(): List<SubTaskEntity>
+
+    @Query("SELECT * FROM sub_tasks WHERE taskId = :taskId ORDER BY sortOrder ASC")
+    suspend fun getForTask(taskId: String): List<SubTaskEntity>
+
+    @Query("SELECT * FROM sub_tasks WHERE id = :id LIMIT 1")
+    suspend fun getById(id: String): SubTaskEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entity: SubTaskEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(entities: List<SubTaskEntity>)
+
+    @Query("DELETE FROM sub_tasks WHERE id = :id")
+    suspend fun deleteById(id: String): Int
+
+    @Query("DELETE FROM sub_tasks WHERE taskId = :taskId")
+    suspend fun deleteByTaskId(taskId: String): Int
+
+    @Query("DELETE FROM sub_tasks")
+    suspend fun deleteAll()
+}

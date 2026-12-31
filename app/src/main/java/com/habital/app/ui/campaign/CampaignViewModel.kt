@@ -34,21 +34,26 @@ class CampaignViewModel(
 
     val uiState: StateFlow<CampaignUiState> = combine(
         repository.activeCampaignState,
+        repository.campaignStates,
         repository.habits,
         repository.scheduleRules,
         repository.completionEvents,
-        repository.pausePeriods,
-    ) { campaignState, habits, rules, events, pauses ->
-        Triple(campaignState, habits to rules, events to pauses)
+    ) { active, allCampaigns, habits, rules, events ->
+        Pair(active to allCampaigns, Triple(habits, rules, events))
     }.combine(
-        combine(repository.srhiResponses, repository.preferences) { r, p -> r to p },
-    ) { (campaignState, habitRules, eventPauses), (responses, prefs) ->
+        combine(
+            repository.pausePeriods,
+            repository.srhiResponses,
+            repository.preferences,
+        ) { p, r, prefs -> Triple(p, r, prefs) },
+    ) { (campaignsPair, hre), (pauses, responses, prefs) ->
         buildState(
-            campaignState = campaignState,
-            habits = habitRules.first,
-            rules = habitRules.second,
-            events = eventPauses.first,
-            pauses = eventPauses.second,
+            campaignState = campaignsPair.first,
+            allCampaignStates = campaignsPair.second,
+            habits = hre.first,
+            rules = hre.second,
+            events = hre.third,
+            pauses = pauses,
             responses = responses,
             prefs = prefs,
         )
@@ -60,6 +65,7 @@ class CampaignViewModel(
 
     private fun buildState(
         campaignState: CampaignState?,
+        allCampaignStates: List<CampaignState>,
         habits: List<Habit>,
         rules: List<ScheduleRule>,
         events: List<CompletionEvent>,
@@ -120,12 +126,17 @@ class CampaignViewModel(
                 isUnlocked = distinctActiveDays >= gear.requiredDays,
             )
         }
+        val trophies = RpgProgression.evaluateTrophies(
+            campaigns = allCampaignStates,
+            definitions = repository.campaignDefinitions,
+        )
         val achievements = RpgProgression.evaluateAchievements(
             habits = habits,
             events = events,
             srhiResponses = responses,
             activeDays = distinctActiveDays,
             chaptersUnlocked = chaptersUnlocked,
+            defeatedBossCount = trophies.size,
         )
 
         val responsesByHabit = responses.groupBy { it.habitId }
@@ -187,6 +198,7 @@ class CampaignViewModel(
             distinctActiveDays = distinctActiveDays,
             equipmentBonusPercent = ((equipmentMultiplier - 1.0) * 100.0).roundToInt(),
             equipment = equipmentItems,
+            trophies = trophies,
             achievements = achievements,
             chapters = chapterItems,
             masteryQueue = masteryQueue,
