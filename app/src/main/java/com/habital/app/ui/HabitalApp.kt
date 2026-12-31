@@ -1,6 +1,13 @@
 package com.habital.app.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -468,169 +475,179 @@ fun HabitalApp(
                                 .padding(innerPadding),
                             contentAlignment = Alignment.TopCenter,
                         ) {
-                            when (currentTab) {
-                                HabitalTab.TODAY -> {
-                                    val expandedRightPane: (@Composable () -> Unit)? = if (isExpanded) {
-                                        {
-                                            val detailHabit = selectedExpandedHabitId?.let { id ->
-                                                allHabits.firstOrNull { it.id == id }
-                                            }
-                                            if (detailHabit != null) {
-                                                val today = ScheduleEvaluator.logicalDate(Instant.now(), ZoneId.systemDefault())
-                                                val habitRules = allRules.filter { it.habitId == detailHabit.id }
-                                                val activeRule = ScheduleEvaluator.activeRuleOn(today, habitRules)
-                                                val habitEvents = allEvents.filter { it.habitId == detailHabit.id }
-                                                val completionDates = habitEvents.map { it.logicalDate }.toSet()
-                                                val miniHeatmap = AnalyticsEngine.buildHeatmap(
-                                                    endDate = today,
-                                                    weeks = 16,
-                                                    habits = listOf(detailHabit),
-                                                    rulesByHabit = mapOf(detailHabit.id to habitRules),
-                                                    completionsByHabit = mapOf(detailHabit.id to completionDates),
-                                                    pauses = allPauses,
-                                                )
-                                                val srhiHistory = allSrhi
-                                                    .filter { it.habitId == detailHabit.id }
-                                                    .sortedBy { it.logicalDate }
-                                                val linkedTasks = allTasks.filter { it.linkedHabitId == detailHabit.id }
-                                                val subTasksByTask = allSubTasks.groupBy { it.taskId }
+                            AnimatedContent(
+                                targetState = currentTab,
+                                transitionSpec = {
+                                    val direction = if (targetState.ordinal >= initialState.ordinal) 1 else -1
+                                    (fadeIn(tween(220)) + slideInHorizontally(tween(220)) { width -> direction * width / 12 }) togetherWith
+                                        (fadeOut(tween(160)) + slideOutHorizontally(tween(160)) { width -> -direction * width / 12 })
+                                },
+                                label = "tabTransition",
+                            ) { activeTab ->
+                                when (activeTab) {
+                                    HabitalTab.TODAY -> {
+                                        val expandedRightPane: (@Composable () -> Unit)? = if (isExpanded) {
+                                            {
+                                                val detailHabit = selectedExpandedHabitId?.let { id ->
+                                                    allHabits.firstOrNull { it.id == id }
+                                                }
+                                                if (detailHabit != null) {
+                                                    val today = ScheduleEvaluator.logicalDate(Instant.now(), ZoneId.systemDefault())
+                                                    val habitRules = allRules.filter { it.habitId == detailHabit.id }
+                                                    val activeRule = ScheduleEvaluator.activeRuleOn(today, habitRules)
+                                                    val habitEvents = allEvents.filter { it.habitId == detailHabit.id }
+                                                    val completionDates = habitEvents.map { it.logicalDate }.toSet()
+                                                    val miniHeatmap = AnalyticsEngine.buildHeatmap(
+                                                        endDate = today,
+                                                        weeks = 16,
+                                                        habits = listOf(detailHabit),
+                                                        rulesByHabit = mapOf(detailHabit.id to habitRules),
+                                                        completionsByHabit = mapOf(detailHabit.id to completionDates),
+                                                        pauses = allPauses,
+                                                    )
+                                                    val srhiHistory = allSrhi
+                                                        .filter { it.habitId == detailHabit.id }
+                                                        .sortedBy { it.logicalDate }
+                                                    val linkedTasks = allTasks.filter { it.linkedHabitId == detailHabit.id }
+                                                    val subTasksByTask = allSubTasks.groupBy { it.taskId }
 
-                                                HabitDetailScreen(
-                                                    state = HabitDetailUiState(
-                                                        habit = detailHabit,
-                                                        activeRule = activeRule,
-                                                        miniHeatmapCells = miniHeatmap,
-                                                        srhiHistory = srhiHistory,
-                                                        completedCount = habitEvents.size,
-                                                        totalDamage = habitEvents.sumOf { it.damageDealt },
-                                                        linkedTasks = linkedTasks,
-                                                        subTasksByTask = subTasksByTask,
-                                                    ),
-                                                    onBack = { selectedExpandedHabitId = null },
-                                                    onEditSchedule = { editingHabitId = detailHabit.id },
-                                                    onLaunchFullSrhi = {
-                                                        activeSrhiTarget = detailHabit.id to SrhiInstrument.SRHI_12
-                                                    },
-                                                    onArchive = {
-                                                        scope.launch {
-                                                            repository.archiveHabit(detailHabit.id, archived = true)
-                                                            selectedExpandedHabitId = null
-                                                        }
-                                                    },
-                                                    onAddLinkedTask = { title, dueDate ->
-                                                        scope.launch {
-                                                            repository.createTask(
-                                                                title = title,
-                                                                notes = "",
-                                                                linkedHabitId = detailHabit.id,
-                                                                dueDate = dueDate,
-                                                            )
-                                                        }
-                                                    },
-                                                    onToggleTaskCompleted = { taskId ->
-                                                        scope.launch { repository.toggleTaskCompleted(taskId) }
-                                                    },
-                                                    onDeleteTask = { taskId ->
-                                                        scope.launch { repository.deleteTask(taskId) }
-                                                    },
-                                                    onAddSubTask = { taskId, title ->
-                                                        scope.launch { repository.addSubTask(taskId, title) }
-                                                    },
-                                                    onToggleSubTaskCompleted = { subTaskId ->
-                                                        scope.launch { repository.toggleSubTaskCompleted(subTaskId) }
-                                                    },
-                                                )
-                                            } else {
-                                                Column(
-                                                    modifier = Modifier
-                                                        .fillMaxSize()
-                                                        .verticalScroll(rememberScrollState()),
-                                                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                                                ) {
-                                                    BossCard(uiState = campaignState)
-                                                    OutlinedButton(
-                                                        onClick = { currentTab = HabitalTab.CAMPAIGN },
-                                                        modifier = Modifier.fillMaxWidth(),
+                                                    HabitDetailScreen(
+                                                        state = HabitDetailUiState(
+                                                            habit = detailHabit,
+                                                            activeRule = activeRule,
+                                                            miniHeatmapCells = miniHeatmap,
+                                                            srhiHistory = srhiHistory,
+                                                            completedCount = habitEvents.size,
+                                                            totalDamage = habitEvents.sumOf { it.damageDealt },
+                                                            linkedTasks = linkedTasks,
+                                                            subTasksByTask = subTasksByTask,
+                                                        ),
+                                                        onBack = { selectedExpandedHabitId = null },
+                                                        onEditSchedule = { editingHabitId = detailHabit.id },
+                                                        onLaunchFullSrhi = {
+                                                            activeSrhiTarget = detailHabit.id to SrhiInstrument.SRHI_12
+                                                        },
+                                                        onArchive = {
+                                                            scope.launch {
+                                                                repository.archiveHabit(detailHabit.id, archived = true)
+                                                                selectedExpandedHabitId = null
+                                                            }
+                                                        },
+                                                        onAddLinkedTask = { title, dueDate ->
+                                                            scope.launch {
+                                                                repository.createTask(
+                                                                    title = title,
+                                                                    notes = "",
+                                                                    linkedHabitId = detailHabit.id,
+                                                                    dueDate = dueDate,
+                                                                )
+                                                            }
+                                                        },
+                                                        onToggleTaskCompleted = { taskId ->
+                                                            scope.launch { repository.toggleTaskCompleted(taskId) }
+                                                        },
+                                                        onDeleteTask = { taskId ->
+                                                            scope.launch { repository.deleteTask(taskId) }
+                                                        },
+                                                        onAddSubTask = { taskId, title ->
+                                                            scope.launch { repository.addSubTask(taskId, title) }
+                                                        },
+                                                        onToggleSubTaskCompleted = { subTaskId ->
+                                                            scope.launch { repository.toggleSubTaskCompleted(subTaskId) }
+                                                        },
+                                                    )
+                                                } else {
+                                                    Column(
+                                                        modifier = Modifier
+                                                            .fillMaxSize()
+                                                            .verticalScroll(rememberScrollState()),
+                                                        verticalArrangement = Arrangement.spacedBy(12.dp),
                                                     ) {
-                                                        Text("Open full campaign")
+                                                        BossCard(uiState = campaignState)
+                                                        OutlinedButton(
+                                                            onClick = { currentTab = HabitalTab.CAMPAIGN },
+                                                            modifier = Modifier.fillMaxWidth(),
+                                                        ) {
+                                                            Text("Open full campaign")
+                                                        }
                                                     }
                                                 }
                                             }
+                                        } else {
+                                            null
                                         }
-                                    } else {
-                                        null
+
+                                        TodayScreen(
+                                            uiState = todayState,
+                                            onToggleHabit = { habit -> todayViewModel.toggleHabit(habit) },
+                                            onCompleteNumericHabit = { habit, value ->
+                                                todayViewModel.completeNumericHabit(habit, value)
+                                            },
+                                            onLogBadHabit = { habit, isRelapse ->
+                                                todayViewModel.logBadHabit(habit, isRelapse)
+                                            },
+                                            onCompleteEarly = { habit ->
+                                                todayViewModel.completeEarly(habit)
+                                            },
+                                            onEditHabit = { habitId ->
+                                                editingHabitId = habitId
+                                            },
+                                            onDeleteHabit = { habitId ->
+                                                scope.launch {
+                                                    repository.deleteHabit(habitId)
+                                                    if (selectedExpandedHabitId == habitId) {
+                                                        selectedExpandedHabitId = null
+                                                    }
+                                                    snackbarHostState.showSnackbar("Habit deleted. Boss HP updated.")
+                                                }
+                                            },
+                                            onCreateTask = { title ->
+                                                todayViewModel.createStandaloneTask(title, dueDate = null)
+                                            },
+                                            onToggleTask = { taskId ->
+                                                todayViewModel.toggleTask(taskId)
+                                            },
+                                            onAddSubTask = { taskId, title ->
+                                                todayViewModel.addSubTask(taskId, title)
+                                            },
+                                            onToggleSubTask = { subTaskId ->
+                                                todayViewModel.toggleSubTask(subTaskId)
+                                            },
+                                            onDeleteTask = { taskId ->
+                                                todayViewModel.deleteTask(taskId)
+                                            },
+                                            onOpenHabitDetail = { habitId ->
+                                                if (isExpanded) {
+                                                    selectedExpandedHabitId = habitId
+                                                } else {
+                                                    overlayRoute = OverlayRoute.HabitDetail(habitId)
+                                                }
+                                            },
+                                            onOpenCampaign = { currentTab = HabitalTab.CAMPAIGN },
+                                            onAddHabit = { showCreateHabitSheet = true },
+                                            rightPane = expandedRightPane,
+                                        )
                                     }
 
-                                    TodayScreen(
-                                        uiState = todayState,
-                                        onToggleHabit = { habit -> todayViewModel.toggleHabit(habit) },
-                                        onCompleteNumericHabit = { habit, value ->
-                                            todayViewModel.completeNumericHabit(habit, value)
+                                    HabitalTab.CAMPAIGN -> CampaignScreen(
+                                        uiState = campaignState,
+                                        onOpenMasteryCheck = { habitId ->
+                                            activeSrhiTarget = habitId to SrhiInstrument.SRBAI_4
                                         },
-                                        onLogBadHabit = { habit, isRelapse ->
-                                            todayViewModel.logBadHabit(habit, isRelapse)
-                                        },
-                                        onCompleteEarly = { habit ->
-                                            todayViewModel.completeEarly(habit)
-                                        },
-                                        onEditHabit = { habitId ->
-                                            editingHabitId = habitId
-                                        },
-                                        onDeleteHabit = { habitId ->
-                                            scope.launch {
-                                                repository.deleteHabit(habitId)
-                                                if (selectedExpandedHabitId == habitId) {
-                                                    selectedExpandedHabitId = null
-                                                }
-                                                snackbarHostState.showSnackbar("Habit deleted. Boss HP updated.")
-                                            }
-                                        },
-                                        onCreateTask = { title ->
-                                            todayViewModel.createStandaloneTask(title, dueDate = null)
-                                        },
-                                        onToggleTask = { taskId ->
-                                            todayViewModel.toggleTask(taskId)
-                                        },
-                                        onAddSubTask = { taskId, title ->
-                                            todayViewModel.addSubTask(taskId, title)
-                                        },
-                                        onToggleSubTask = { subTaskId ->
-                                            todayViewModel.toggleSubTask(subTaskId)
-                                        },
-                                        onDeleteTask = { taskId ->
-                                            todayViewModel.deleteTask(taskId)
-                                        },
-                                        onOpenHabitDetail = { habitId ->
-                                            if (isExpanded) {
-                                                selectedExpandedHabitId = habitId
-                                            } else {
-                                                overlayRoute = OverlayRoute.HabitDetail(habitId)
-                                            }
-                                        },
-                                        onOpenCampaign = { currentTab = HabitalTab.CAMPAIGN },
-                                        onAddHabit = { showCreateHabitSheet = true },
-                                        rightPane = expandedRightPane,
+                                    )
+
+                                    HabitalTab.HERO -> HeroScreen(
+                                        uiState = heroState,
+                                        onSelectSetFilter = { set -> heroViewModel.selectSetFilter(set) },
+                                        onEquipGear = { gear -> heroViewModel.equipGear(gear) },
+                                    )
+
+                                    HabitalTab.ANALYTICS -> AnalyticsScreen(
+                                        state = analyticsState,
+                                        onSelectHabit = { habitId -> analyticsViewModel.selectHabit(habitId) },
+                                        modifier = if (isMedium) Modifier.widthIn(max = 760.dp) else Modifier,
                                     )
                                 }
-
-                                HabitalTab.CAMPAIGN -> CampaignScreen(
-                                    uiState = campaignState,
-                                    onOpenMasteryCheck = { habitId ->
-                                        activeSrhiTarget = habitId to SrhiInstrument.SRBAI_4
-                                    },
-                                )
-
-                                HabitalTab.HERO -> HeroScreen(
-                                    uiState = heroState,
-                                    onSelectSetFilter = { set -> heroViewModel.selectSetFilter(set) },
-                                    onEquipGear = { gear -> heroViewModel.equipGear(gear) },
-                                )
-
-                                HabitalTab.ANALYTICS -> AnalyticsScreen(
-                                    state = analyticsState,
-                                    onSelectHabit = { habitId -> analyticsViewModel.selectHabit(habitId) },
-                                    modifier = if (isMedium) Modifier.widthIn(max = 760.dp) else Modifier,
-                                )
                             }
                         }
                     }

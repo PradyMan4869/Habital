@@ -1,5 +1,9 @@
 package com.habital.app.ui.analytics
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -31,6 +35,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -41,6 +47,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -348,6 +355,16 @@ private fun TimeOfDayCard(
             if (!hasData) {
                 EmptyChartBox("Complete a few habits to see your strongest hours.")
             } else {
+                val reveal = remember(curve) { Animatable(0f) }
+                LaunchedEffect(curve) {
+                    reveal.snapTo(0f)
+                    reveal.animateTo(
+                        targetValue = 1f,
+                        animationSpec = tween(durationMillis = 550, easing = FastOutSlowInEasing),
+                    )
+                }
+                val revealProgress = reveal.value
+
                 Canvas(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -397,27 +414,32 @@ private fun TimeOfDayCard(
                         close()
                     }
 
-                    drawPath(
-                        path = fillPath,
-                        brush = Brush.verticalGradient(
-                            colors = listOf(primary.copy(alpha = 0.28f), primary.copy(alpha = 0.02f)),
-                            startY = topPad,
-                            endY = topPad + chartH,
-                        ),
-                    )
-                    drawPath(
-                        path = linePath,
-                        color = primary,
-                        style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round),
-                    )
+                    clipRect(right = size.width * revealProgress) {
+                        drawPath(
+                            path = fillPath,
+                            brush = Brush.verticalGradient(
+                                colors = listOf(
+                                    primary.copy(alpha = 0.28f * revealProgress),
+                                    primary.copy(alpha = 0.02f * revealProgress),
+                                ),
+                                startY = topPad,
+                                endY = topPad + chartH,
+                            ),
+                        )
+                        drawPath(
+                            path = linePath,
+                            color = primary.copy(alpha = revealProgress),
+                            style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round),
+                        )
 
-                    // Highlight peak hour dot
-                    val peakHour = values.indices.maxByOrNull { values[it] } ?: 0
-                    drawCircle(
-                        color = primary,
-                        radius = 4.5.dp.toPx(),
-                        center = pts[peakHour],
-                    )
+                        // Highlight peak hour dot
+                        val peakHour = values.indices.maxByOrNull { values[it] } ?: 0
+                        drawCircle(
+                            color = primary.copy(alpha = revealProgress),
+                            radius = 4.5.dp.toPx(),
+                            center = pts[peakHour],
+                        )
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(6.dp))
@@ -514,11 +536,16 @@ private fun DayOfWeekCard(
                             isWeakest -> boss
                             else -> primary.copy(alpha = 0.55f)
                         }
-                        val fraction = if (stat.scheduledCount == 0) {
+                        val targetFraction = if (stat.scheduledCount == 0) {
                             0f
                         } else {
                             (stat.completionRatePercent / 100.0).toFloat().coerceIn(0f, 1f)
                         }
+                        val animatedFraction by animateFloatAsState(
+                            targetValue = targetFraction,
+                            animationSpec = tween(durationMillis = 500, easing = FastOutSlowInEasing),
+                            label = "dayBar_${stat.dayOfWeek.name}",
+                        )
                         val label = stat.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.US)
 
                         Column(
@@ -546,11 +573,11 @@ private fun DayOfWeekCard(
                                     .background(track, RoundedCornerShape(6.dp)),
                                 contentAlignment = Alignment.BottomCenter,
                             ) {
-                                if (fraction > 0f) {
+                                if (animatedFraction > 0f) {
                                     Box(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .height((104.dp * fraction).coerceAtLeast(4.dp))
+                                            .height((104.dp * animatedFraction).coerceAtLeast(4.dp))
                                             .background(barColor, RoundedCornerShape(6.dp)),
                                     )
                                 }
@@ -659,7 +686,12 @@ private fun DamageByHabitCard(
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     stats.forEach { stat ->
                         val barColor = parseHabitColor(stat.colorHex, primary)
-                        val fraction = (stat.totalDamage.toFloat() / maxDamage.toFloat()).coerceIn(0f, 1f)
+                        val targetFraction = (stat.totalDamage.toFloat() / maxDamage.toFloat()).coerceIn(0f, 1f)
+                        val animatedFraction by animateFloatAsState(
+                            targetValue = targetFraction,
+                            animationSpec = tween(durationMillis = 500, easing = FastOutSlowInEasing),
+                            label = "damageBar_${stat.habitId}",
+                        )
                         Column(modifier = Modifier.fillMaxWidth()) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -701,10 +733,10 @@ private fun DamageByHabitCard(
                                     .height(10.dp)
                                     .background(trackColor, RoundedCornerShape(5.dp)),
                             ) {
-                                if (fraction > 0f) {
+                                if (animatedFraction > 0f) {
                                     Box(
                                         modifier = Modifier
-                                            .fillMaxWidth(fraction)
+                                            .fillMaxWidth(animatedFraction)
                                             .height(10.dp)
                                             .background(barColor, RoundedCornerShape(5.dp)),
                                     )

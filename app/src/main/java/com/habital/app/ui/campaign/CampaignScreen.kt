@@ -1,5 +1,13 @@
 package com.habital.app.ui.campaign
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -40,9 +48,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
@@ -319,11 +329,16 @@ private fun MasteryHeader() {
 @Composable
 internal fun BossCard(uiState: CampaignUiState) {
     val extended = HabitalThemeTokens.colors
-    val hpProgress = if (uiState.hpMax > 0) {
+    val targetHpProgress = if (uiState.hpMax > 0) {
         (uiState.hpRemaining.toFloat() / uiState.hpMax.toFloat()).coerceIn(0f, 1f)
     } else {
         0f
     }
+    val hpProgress by animateFloatAsState(
+        targetValue = targetHpProgress,
+        animationSpec = tween(420, easing = FastOutSlowInEasing),
+        label = "campaignBossHp",
+    )
     val defeatedPercent = if (uiState.hpMax > 0) {
         (((uiState.hpMax - uiState.hpRemaining).toFloat() / uiState.hpMax.toFloat()) * 100f)
             .toInt()
@@ -694,6 +709,13 @@ private fun BossDefeatedTrophyCard(
     defeatedDateLabel: String,
     damageDealt: Int,
 ) {
+    val infinite = rememberInfiniteTransition(label = "trophyPulse")
+    val emblemScale by infinite.animateFloat(
+        initialValue = 0.96f,
+        targetValue = 1.06f,
+        animationSpec = infiniteRepeatable(tween(1400, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "trophyScale",
+    )
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
@@ -708,7 +730,9 @@ private fun BossDefeatedTrophyCard(
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Surface(
-                modifier = Modifier.size(48.dp),
+                modifier = Modifier
+                    .size(48.dp)
+                    .scale(emblemScale),
                 shape = CircleShape,
                 color = MaterialTheme.colorScheme.secondary,
             ) {
@@ -946,7 +970,9 @@ private fun MasteryCheckCard(
     onStart: () -> Unit,
 ) {
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .animateContentSize(),
         shape = MaterialTheme.shapes.medium,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, HabitalThemeTokens.colors.border),
@@ -997,7 +1023,9 @@ private fun ChapterTimelineCard(chapter: ChapterTimelineItemUi) {
     }
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .animateContentSize(),
         shape = MaterialTheme.shapes.medium,
         colors = CardDefaults.cardColors(
             containerColor = if (chapter.isUnlocked) {

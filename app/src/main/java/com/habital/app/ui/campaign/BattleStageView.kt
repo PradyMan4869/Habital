@@ -3,8 +3,10 @@ package com.habital.app.ui.campaign
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -94,6 +96,12 @@ fun BattleStageView(
         targetValue = -6f,
         animationSpec = infiniteRepeatable(tween(1750, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "bossBob",
+    )
+    val particlePhase by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(6500, easing = LinearEasing), RepeatMode.Restart),
+        label = "particlePhase",
     )
 
     // Combat animations
@@ -189,8 +197,18 @@ fun BattleStageView(
         }
     }
 
-    val heroHpRatio = if (heroMaxHp > 0) (heroHp.toFloat() / heroMaxHp.toFloat()).coerceIn(0f, 1f) else 1f
-    val bossHpRatio = if (bossHpMax > 0) (bossHpRemaining.toFloat() / bossHpMax.toFloat()).coerceIn(0f, 1f) else 0f
+    val targetHeroHpRatio = if (heroMaxHp > 0) (heroHp.toFloat() / heroMaxHp.toFloat()).coerceIn(0f, 1f) else 1f
+    val targetBossHpRatio = if (bossHpMax > 0) (bossHpRemaining.toFloat() / bossHpMax.toFloat()).coerceIn(0f, 1f) else 0f
+    val heroHpRatio by animateFloatAsState(
+        targetValue = targetHeroHpRatio,
+        animationSpec = tween(420, easing = FastOutSlowInEasing),
+        label = "stageHeroHp",
+    )
+    val bossHpRatio by animateFloatAsState(
+        targetValue = targetBossHpRatio,
+        animationSpec = tween(420, easing = FastOutSlowInEasing),
+        label = "stageBossHp",
+    )
 
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -209,6 +227,29 @@ fun BattleStageView(
                     .fillMaxWidth()
                     .height(148.dp),
             ) {
+                // Subtle ambient drifting embers behind sprites
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val embers = listOf(
+                        Triple(0.14f, 0.25f, Color(0x55C87D1A)),
+                        Triple(0.32f, 0.65f, Color(0x441A7F64)),
+                        Triple(0.50f, 0.15f, Color(0x55E08E45)),
+                        Triple(0.68f, 0.80f, Color(0x441A7F64)),
+                        Triple(0.84f, 0.40f, Color(0x55C94B43)),
+                        Triple(0.24f, 0.90f, Color(0x44C87D1A)),
+                    )
+                    embers.forEach { (xFrac, phaseOffset, color) ->
+                        val progress = (particlePhase + phaseOffset) % 1f
+                        val x = size.width * xFrac + (kotlin.math.sin(progress * Math.PI * 2.0).toFloat() * 10f)
+                        val y = size.height * (1f - progress)
+                        val alpha = kotlin.math.sin(progress * Math.PI).toFloat().coerceIn(0f, 1f)
+                        drawCircle(
+                            color = color.copy(alpha = color.alpha * alpha),
+                            radius = 5f + (1f - alpha) * 2f,
+                            center = Offset(x, y),
+                        )
+                    }
+                }
+
                 Row(
                     modifier = Modifier.fillMaxSize(),
                     horizontalArrangement = Arrangement.SpaceEvenly,

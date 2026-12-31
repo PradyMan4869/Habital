@@ -1,8 +1,6 @@
 # Habital
 
-<p align="center">
-  <img src="app/src/main/res/drawable-nodpi/world_banner.jpg" alt="Habital expedition banner" width="100%" />
-</p>
+![Habital animated showcase](docs/media/habital_showcase.gif)
 
 <p align="center">
   <img src="app/src/main/res/drawable-nodpi/habital_emblem.jpg" alt="Habital emblem" width="96" />
@@ -43,7 +41,7 @@ Habital is an offline, single-player Android habit tracker built with Jetpack Co
 
 ## Demo Media
 
-Drop screenshots or short video clips into `docs/media/` to display them here.
+See the animated showcase above. Extra screenshots or clips can live in `docs/media/`.
 
 ## Build & Test
 

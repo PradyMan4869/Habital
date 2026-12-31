@@ -1,6 +1,10 @@
 package com.habital.app.ui.hero
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -39,9 +43,12 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.layout.ContentScale
@@ -168,6 +175,12 @@ fun HeroScreen(
 @Composable
 private fun HeroProfileCard(uiState: HeroUiState) {
     val extended = HabitalThemeTokens.colors
+    val equippedKey = "${uiState.equippedWeapon?.id}_${uiState.equippedArmor?.id}_${uiState.equippedRelic?.id}"
+    val avatarScale = remember { Animatable(1f) }
+    LaunchedEffect(equippedKey) {
+        avatarScale.snapTo(0.92f)
+        avatarScale.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy))
+    }
     val hpProgress = if (uiState.heroHealth.maxHp > 0) {
         (uiState.heroHealth.currentHp.toFloat() / uiState.heroHealth.maxHp.toFloat()).coerceIn(0f, 1f)
     } else {
@@ -192,7 +205,9 @@ private fun HeroProfileCard(uiState: HeroUiState) {
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 Surface(
-                    modifier = Modifier.size(96.dp),
+                    modifier = Modifier
+                        .size(96.dp)
+                        .scale(avatarScale.value),
                     shape = RoundedCornerShape(18.dp),
                     color = Color(0xFFF7F6F1),
                     border = BorderStroke(1.dp, extended.border),
@@ -451,7 +466,9 @@ private fun GearWardrobeCard(
     }
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .animateContentSize(),
         shape = MaterialTheme.shapes.medium,
         colors = CardDefaults.cardColors(
             containerColor = if (item.isUnlocked) {

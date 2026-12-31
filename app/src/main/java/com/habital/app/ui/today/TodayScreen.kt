@@ -1,6 +1,11 @@
 package com.habital.app.ui.today
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.BorderStroke
@@ -59,6 +64,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.layout.ContentScale
@@ -649,7 +655,9 @@ private fun MinionTaskCard(
     var newSubText by remember { mutableStateOf("") }
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .animateContentSize(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)),
         shape = MaterialTheme.shapes.medium,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, extended.border),
@@ -898,11 +906,16 @@ private fun CompactCampaignBanner(
     onClick: () -> Unit,
 ) {
     val extended = HabitalThemeTokens.colors
-    val progress = if (banner.hpMax > 0) {
+    val targetProgress = if (banner.hpMax > 0) {
         (banner.hpRemaining.toFloat() / banner.hpMax.toFloat()).coerceIn(0f, 1f)
     } else {
         0f
     }
+    val progress by animateFloatAsState(
+        targetValue = targetProgress,
+        animationSpec = tween(420),
+        label = "bannerBossHp",
+    )
 
     Card(
         onClick = onClick,
@@ -1052,6 +1065,11 @@ private fun TodayHabitRow(
 ) {
     val extended = HabitalThemeTokens.colors
     val dotColor = parseHabitColor(habit.accentHex, MaterialTheme.colorScheme.primary)
+    val checkScale by animateFloatAsState(
+        targetValue = if (habit.isCompletedToday) 1.08f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+        label = "checkScale",
+    )
     val checkBg by animateColorAsState(
         targetValue = when {
             habit.isCompletedToday && habit.isRelapseToday -> extended.boss
@@ -1112,7 +1130,9 @@ private fun TodayHabitRow(
                     contentAlignment = Alignment.Center,
                 ) {
                     Surface(
-                        modifier = Modifier.size(34.dp),
+                        modifier = Modifier
+                            .size(34.dp)
+                            .scale(checkScale),
                         shape = CircleShape,
                         color = if (habit.isCompletedToday) checkBg else dotColor.copy(alpha = 0.14f),
                         border = BorderStroke(
